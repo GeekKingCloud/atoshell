@@ -291,6 +291,24 @@ EOF
   [ -f "$BIN_DIR/atoshell" ]
 }
 
+@test "install: piped from stdin (curl | bash) installs wrappers" {
+  run bash -c 'cat "$1" | bash' _ "$ATOSHELL_REPO/install.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"unbound variable"* ]]
+  [[ "$output" == *"atoshell installed"* ]]
+  grep -q "$INSTALL_DIR" "$BIN_DIR/atoshell"
+  grep -q "$INSTALL_DIR" "$BIN_DIR/ato"
+}
+
+@test "install: piped from stdin with --help exits 0 without installing" {
+  run bash -c 'cat "$1" | bash -s -- --help' _ "$ATOSHELL_REPO/install.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Usage:"* ]]
+  [[ "$output" == *"| bash"* ]]
+  [ ! -e "$INSTALL_DIR" ]
+  [ ! -e "$BIN_DIR/atoshell" ]
+}
+
 @test "install: package install prints package-manager guidance" {
   local pkg; pkg="$(_copy_package_install)"
   run bash "$pkg/install.sh"
