@@ -140,6 +140,29 @@ teardown() {
   rm -rf "$TEST_PROJECT/.atoshell/.lock"
 }
 
+@test "state lock: held lock is not taken when mkdir reports success for an existing directory" {
+  load_atoshell_helpers
+  local lock_dir="$TEST_PROJECT/.atoshell/.lock" clock="$BATS_TEST_TMPDIR/clock"
+  mkdir -p "$lock_dir"
+  printf 'pid=%s\ncreated_at_epoch=%s\ncommand=holder\ncwd=%s\n' "$$" "$(date +%s)" "$TEST_PROJECT" \
+    > "$lock_dir/meta"
+
+  # Behave like uutils coreutils mkdir before 0.11, which can exit 0 for a
+  # caller that lost the race to create the directory.
+  mkdir() { command mkdir "$@" 2>/dev/null || [[ -d "${!#}" ]]; }
+  # Skip the real wait: each retry advances a fake clock past the deadline.
+  date +%s > "$clock"
+  _state_now_epoch() { cat "$clock"; }
+  sleep() { printf '%s\n' "$(( $(cat "$clock") + 31 ))" > "$clock"; }
+
+  run _state_lock_acquire
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"atoshell state is locked"* ]]
+  grep -q '^command=holder$' "$lock_dir/meta"
+  rm -rf "$lock_dir"
+}
+
 @test "state jq_inplace: bare update is atomic without transaction journal" {
   load_atoshell_helpers
 
