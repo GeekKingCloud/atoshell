@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.3.2]
+
+### Fixed
+
+- Fixed the piped one-line install (`curl -fsSL .../install.sh | bash`), which stopped with an `unbound variable` error because a piped script has no `BASH_SOURCE[0]`. A piped run is now treated as a git install, and `--help` reads the script source (or prints curl usage when piped) instead of `$0`.
+
+### Tests
+
+- Added regression coverage for running the installer from a pipe.
+
 ## [2.3.1]
 
 ### Fixed

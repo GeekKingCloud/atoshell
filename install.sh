@@ -25,10 +25,15 @@ set -euo pipefail
 REPO="https://github.com/GeekKingCloud/atoshell.git"
 INSTALL_DIR="$HOME/atoshell"
 BIN_DIR="$HOME/.local/bin"
-SCRIPT_SOURCE="${BASH_SOURCE[0]}"
-SCRIPT_DIR="${SCRIPT_SOURCE%/*}"
-[[ "$SCRIPT_DIR" == "$SCRIPT_SOURCE" ]] && SCRIPT_DIR="."
-SCRIPT_DIR="$(cd "$SCRIPT_DIR" && pwd)"
+# Piped installs (curl ... | bash) read the script from stdin, so there is no
+# BASH_SOURCE entry and no script directory to inspect.
+SCRIPT_SOURCE="${BASH_SOURCE[0]:-}"
+SCRIPT_DIR=''
+if [[ -n "$SCRIPT_SOURCE" && -f "$SCRIPT_SOURCE" ]]; then
+  SCRIPT_DIR="${SCRIPT_SOURCE%/*}"
+  [[ "$SCRIPT_DIR" == "$SCRIPT_SOURCE" ]] && SCRIPT_DIR="."
+  SCRIPT_DIR="$(cd "$SCRIPT_DIR" && pwd)"
+fi
 
 require_modern_bash() {
   local major="${BASH_VERSINFO[0]:-0}"
@@ -48,7 +53,15 @@ require_modern_bash() {
 require_modern_bash
 
 show_help() {
-  awk 'NR==1{next} /^# ── /{exit} /^#/{sub(/^# ?/,""); print; next} /^[^#]/{exit}' "$0"
+  if [[ -z "$SCRIPT_DIR" ]]; then
+    printf 'Usage:\n'
+    printf '  curl -fsSL https://raw.githubusercontent.com/GeekKingCloud/atoshell/main/install.sh | bash\n'
+    printf '  curl -fsSL https://raw.githubusercontent.com/GeekKingCloud/atoshell/main/install.sh | bash -s -- [options]\n\n'
+    printf 'Options:\n'
+    printf '  --help|-h  Show install usage help and exit\n'
+    return 0
+  fi
+  awk 'NR==1{next} /^# ── /{exit} /^#/{sub(/^# ?/,""); print; next} /^[^#]/{exit}' "$SCRIPT_SOURCE"
 }
 # install.sh runs before the normal helper stack is installed, so keep this
 # bootstrap-local copy aligned with _terminal_safe_line.
@@ -73,7 +86,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 is_package_install() {
-  [[ -f "$SCRIPT_DIR/package.json" && ! -d "$SCRIPT_DIR/.git" ]]
+  [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/package.json" && ! -d "$SCRIPT_DIR/.git" ]]
 }
 
 shell_quote() {
