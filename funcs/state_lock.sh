@@ -111,6 +111,24 @@ _state_lock_reap_stale() {
 }
 
 # ── Lock lifecycle ───────────────────────────────────────────────────────────
+# Claim the lock by creating its metadata exclusively. noclobber makes Bash open
+# the file with O_EXCL, so exactly one caller wins. mkdir's exit status alone is
+# not a safe claim: uutils coreutils mkdir before 0.11 (Ubuntu 26.04) can exit 0
+# for a caller that lost the race to create the directory.
+_state_lock_claim() {
+  local lock_dir="$1"
+
+  (
+    set -C
+    {
+      printf 'pid=%s\n' "$$"
+      printf 'created_at_epoch=%s\n' "$(_state_now_epoch)"
+      printf 'command=%s\n' "${0##*/}"
+      printf 'cwd=%s\n' "$PWD"
+    } > "$lock_dir/meta"
+  ) 2>/dev/null
+}
+
 _state_lock_acquire() {
   local lock_dir start now
 
@@ -120,7 +138,7 @@ _state_lock_acquire() {
   lock_dir="$(_state_lock_dir)"
   start="$(_state_now_epoch)"
 
-  while ! mkdir "$lock_dir" 2>/dev/null; do
+  while ! { mkdir "$lock_dir" 2>/dev/null && _state_lock_claim "$lock_dir"; }; do
     _state_lock_reap_stale
     now="$(_state_now_epoch)"
 
@@ -133,13 +151,6 @@ _state_lock_acquire() {
   done
 
   _STATE_LOCK_HELD=true
-  {
-    printf 'pid=%s\n' "$$"
-    printf 'created_at_epoch=%s\n' "$(_state_now_epoch)"
-    printf 'command=%s\n' "${0##*/}"
-    printf 'cwd=%s\n' "$PWD"
-  } > "$lock_dir/meta"
-
   trap _state_lock_release EXIT
   _state_transaction_recover
 }
