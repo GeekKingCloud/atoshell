@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Reconcile the local counter with all shared tickets under the write lock and reject duplicate IDs.
+- Match `next` to currently unblocked work for the actor. Lock JSON batch deletion; retain failed rollback evidence.
+- Report setup and data errors in JSON mode. Reject invalid budgets; a blank P1 budget is unlimited. Leave other tools' launchers alone.
+- Keep large imports off argv, validate list fields and prefer configured numeric size labels.
+- Respect short flags after status names and reuse the selected Bash. Ship standalone help including the board view.
 
 ## [2.3.2]
 

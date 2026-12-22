@@ -95,6 +95,12 @@ shell launchers and also writes `atoshell.cmd` and `ato.cmd` so PowerShell and
 
 ---
 
+In JSON automation, only `NO_READY_TICKETS` means no eligible match for `next`.
+`show next` previews the configured user. `take next` checks the actual actor and
+filters under lock. Both require every dependency to be Done. Retry `STATE_LOCKED`
+later. Investigate `PROJECT_NOT_FOUND`, `INVALID_CONFIG`,
+`INVALID_STATE`, `DUPLICATE_TICKET_ID` or `RECOVERY_FAILED` before continuing.
+
 ## Commands
 
 ### `init`
@@ -521,6 +527,10 @@ atoshell uninstall
 ---
 
 ## Project State
+
+If recovery of an interrupted write fails (`RECOVERY_FAILED`), `.transaction/` is
+kept for inspection rather than discarding its backups.
+
 Each project gets a `.atoshell/` directory:
 
 ```
@@ -648,6 +658,8 @@ PRIORITY_3="Low"
 ```
 
 ### Size labels
+A configured numeric size label wins over its zero-based index. For example,
+with sizes 1, 2, 3, 5, 8, `--size 3` means 3, not 5.
 Rename the five size levels. Order is smallest → largest.
 
 ```bash
@@ -677,8 +689,8 @@ cleanup budget.
 
 When a valuable ticket is blocked, its blocker tickets can be pulled forward
 ahead of less important work if the blocker cleanup fits the budget for that
-priority. If the blocked ticket would require too much cleanup, `show next` /
-`take next` skip that chain and return the next best actionable ticket instead.
+priority. Over-budget prerequisites keep their normal ranking; the budget is
+not a ban on selecting them.
 
 ```bash
 UNBLOCK_P0_BUDGET=""   # empty = infinite
