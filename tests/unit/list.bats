@@ -718,3 +718,15 @@ EOF
   [[ "$output" == *"Frontend, Backend"* ]]
   [[ "$output" == *"match tickets to relevant capability areas"* ]]
 }
+
+@test "status parsing: short flags after a multiword status stay flags" {
+  run atoshell list --status in progress -j
+  [ "$status" -eq 0 ]
+  jq -e 'map(.id) == [2]' <<< "$output"
+  run atoshell add New --body task --status in progress -j
+  [ "$status" -eq 0 ]
+  jq -e '.status == "In Progress"' <<< "$output"
+  run atoshell edit 1 --status in progress -j
+  [ "$status" -eq 0 ]
+  jq -e '.status == "In Progress"' <<< "$output"
+}

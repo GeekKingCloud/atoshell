@@ -84,3 +84,13 @@ _node_bash_path() {
     and all($paths[]; startswith(".github/") | not)
   ' "$BATS_TEST_TMPDIR/npm-pack.json" >/dev/null
 }
+
+@test "interpreter: selected Bash survives dispatch to a subcommand" {
+  local chosen
+  chosen=$(_node_bash_path)
+  printf '#!/bin/sh\nexit 92\n' > "$BATS_TEST_TMPDIR/bin/bash"
+  chmod +x "$BATS_TEST_TMPDIR/bin/bash"
+  run env ATOSHELL_BASH="$chosen" node "$ATOSHELL_REPO/bin/atoshell.js" show 1 --json
+  [ "$status" -eq 0 ]
+  jq -e '.id == 1' <<< "$output"
+}

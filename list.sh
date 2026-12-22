@@ -78,7 +78,7 @@ while [[ $# -gt 0 ]]; do
       shift
       [[ $# -eq 0 ]] && _cli_missing_value "$json" "--status"
       _sraw=""
-      while [[ $# -gt 0 && "$1" != --* ]]; do
+      while [[ $# -gt 0 && "$1" != -* ]]; do
         _sraw="${_sraw:+$_sraw }$1"; shift
       done
       status="$(_resolve_status "$_sraw" "$json")" || exit 1 ;;

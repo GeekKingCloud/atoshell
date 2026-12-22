@@ -165,4 +165,4 @@ case "$CMD" in
 esac
 
 # ── Dispatch command ──────────────────────────────────────────────────────────
-exec bash "$ATOSHELL_DIR/${CMD}.sh" "$@"
+exec "$BASH" "$ATOSHELL_DIR/${CMD}.sh" "$@"

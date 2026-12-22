@@ -99,14 +99,14 @@ _resolve_size() {
   local -a known=("$SIZE_0" "$SIZE_1" "$SIZE_2" "$SIZE_3" "$SIZE_4")
   local size_label
 
+  for size_label in "${known[@]}"; do
+    [[ "${size_label,,}" == "$input" ]] && { printf '%s' "$size_label"; return 0; }
+  done
+
   if [[ "$1" =~ ^[0-4]$ ]]; then
     printf '%s' "${known[$1]}"
     return 0
   fi
-
-  for size_label in "${known[@]}"; do
-    [[ "${size_label,,}" == "$input" ]] && { printf '%s' "$size_label"; return 0; }
-  done
 
   if [[ "$json" == true ]]; then
     _json_error "INVALID_SIZE" "got" "$1"

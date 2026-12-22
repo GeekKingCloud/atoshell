@@ -32,7 +32,6 @@
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/algorithms.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/add_import.sh"
 json=false
 _cli_json_requested "$@" && json=true
@@ -84,7 +83,7 @@ while [[ $# -gt 0 ]]; do
       shift
       [[ $# -eq 0 ]] && _cli_missing_value "$json" "--status"
       _sraw=""
-      while [[ $# -gt 0 && "$1" != --* ]]; do
+      while [[ $# -gt 0 && "$1" != -* ]]; do
         _sraw="${_sraw:+$_sraw }$1"; shift
       done
       status="$(_resolve_status "$_sraw" "$json")" || exit 1 ;;
@@ -243,7 +242,7 @@ _prompt_ticket() {
 }
 
 # ── JSON output accumulator ───────────────────────────────────────────────────
-_json_created_tickets='[]'
+created_ticket=''
 declare -a _created_ticket_messages=()
 dependencies_prevalidated=false
 
@@ -341,11 +340,9 @@ _create_ticket() {
        created_by: $by, created_at: $ts
      }]'
 
-  if $json; then
-    local ticket_json
-    ticket_json=$(jq --arg id "$new_id" '.tickets[] | select(.id | tostring == $id)' "$(_state_transaction_current_file "$dest_file")")
-    _json_created_tickets=$(printf '%s' "$_json_created_tickets" | jq --argjson t "$ticket_json" '. + [$t]')
-  else
+  if $json && $transaction_owner; then
+    created_ticket=$(jq '.tickets[-1]' "$(_state_transaction_current_file "$dest_file")")
+  elif ! $json; then
     _record_created_ticket_message "$new_id" "$t" "$st" "$p" "$sz"
   fi
 
@@ -380,7 +377,7 @@ _import_import_json() {
     fi
     exit 1
   fi
-  if ! printf '%s' "$raw" | jq -e 'if type == "array" then . else error end' > /dev/null 2>&1; then
+  if ! printf '%s' "$raw" | jq -se 'length == 1 and (.[0] | type == "array" and all(.[]; type == "object"))' > /dev/null 2>&1; then
     if $json; then _json_error "INVALID_FORMAT"
     else printf 'Error: --import input must be a JSON array of ticket objects.\n' >&2
     fi
@@ -397,12 +394,11 @@ _import_import_json() {
   local next_id import_plan_json existing_ids_json ref_ids_json valid_ids_json
   local batch_ref_to_proposed_json duplicate_ref_ids_json
   next_id=$(jq '.next_id' "$META_FILE")
-  import_plan_json=$(_build_import_plan "$raw" "$next_id")
+  import_plan_json=$(_build_import_plan "$next_id" <<< "$raw")
   existing_ids_json=$(jq -s '[.[].tickets[].id | tostring] | unique' \
     "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE")
   ref_ids_json=$(jq '[.[].ref_id] | unique' <<< "$import_plan_json")
-  valid_ids_json=$(jq -n --argjson existing "$existing_ids_json" --argjson refs "$ref_ids_json" \
-    '($existing + $refs) | unique')
+  valid_ids_json=$(printf '%s\n' "$existing_ids_json" "$ref_ids_json" | jq -s 'add | unique')
   batch_ref_to_proposed_json=$(jq 'map({key: .ref_id, value: .proposed_id}) | from_entries' <<< "$import_plan_json")
   duplicate_ref_ids_json=$(jq '
     sort_by(.ref_id)
@@ -414,6 +410,12 @@ _import_import_json() {
   local errors=0 json_errors='[]' i item pfx _t _dep proposed_id resolved_dep
   local cycle_ids_json cycle_ids_fmt _import_id
   local has_duplicate_ref_ids=false dep_ref_ambiguous=false
+  json_errors=$(_import_shape_errors <<< "$raw")
+  errors=$(jq length <<< "$json_errors")
+  if (( errors )); then
+    if ! $json; then jq -r '.[] | "Error: \(.item) \(.type)"' <<< "$json_errors" >&2; fi
+    raw=$(jq 'map(if (.dependencies | type) != "array" then .dependencies = [] else . end)' <<< "$raw")
+  fi
   local -a import_items=()
   mapfile -t import_items < <(jq -c '.[]' <<< "$raw")
   [[ "$(jq 'length' <<< "$duplicate_ref_ids_json")" -gt 0 ]] && has_duplicate_ref_ids=true
@@ -425,7 +427,7 @@ _import_import_json() {
     _import_id=$(printf '%s' "$item" | jq -r 'if has("id") and .id != null then (.id | tostring) else empty end')
 
     _t=$(printf '%s' "$item" | jq -r '.title // empty')
-    if [[ -z "$_t" ]]; then
+    if [[ ! $_t =~ [^[:space:]] ]]; then
       if $json; then
         json_errors=$(printf '%s' "$json_errors" | jq --arg pfx "$pfx" '. + [{"type":"MISSING_TITLE","item":$pfx}]')
       else
@@ -450,7 +452,6 @@ _import_import_json() {
     fi
 
     while IFS= read -r _dep; do
-      [[ -z "$_dep" ]] && continue
       if ! [[ "$_dep" =~ ^[0-9]+$ ]]; then
         if $json; then
           json_errors=$(printf '%s' "$json_errors" | jq --arg pfx "$pfx" --arg dep "$_dep" '. + [{"type":"INVALID_DEP_ID","item":$pfx,"dep":$dep}]')
@@ -503,7 +504,7 @@ _import_import_json() {
       errors=$(( errors + 1 ))
     done < <(_jq_text '.[].id' <<< "$duplicate_ref_ids_json")
   else
-    cycle_ids_json=$(_batch_cycle_ids "$raw" "$import_plan_json")
+    cycle_ids_json=$(printf '%s\n' "$raw" "$import_plan_json" | _batch_cycle_ids)
     if [[ "$(jq 'length' <<< "$cycle_ids_json")" -gt 0 ]]; then
       local cycle_id filtered_cycle_ids_json='[]'
       while IFS= read -r cycle_id; do
@@ -526,10 +527,7 @@ _import_import_json() {
 
   if [[ "$errors" -gt 0 ]]; then
     if $json; then
-      jq -n --arg code "VALIDATION_FAILED" \
-             --argjson count "$errors" \
-             --argjson errs "$json_errors" \
-        '{error: $code, count: $count, errors: $errs}' >&2
+      jq '{error: "VALIDATION_FAILED", count: length, errors: .}' <<< "$json_errors" >&2
     else
       printf '\n%d validation error(s) — no tickets created.\n' "$errors" >&2
     fi
@@ -575,9 +573,9 @@ _import_import_json() {
   done
   dependencies_prevalidated=false
   _state_transaction_commit
-  _state_lock_release
   if $json; then
-    printf '%s\n' "$_json_created_tickets"
+    jq -s --argjson start "$next_id" '[.[].tickets[] | select(.id >= $start)] | sort_by(.id)' \
+      "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE"
   else
     _flush_created_ticket_messages
     _outf '  Done.\n\n'
@@ -613,7 +611,7 @@ elif $multi; then
   printf '  Done.\n\n'
 
 elif $simple; then
-  _prompt_simple && _create_ticket || printf '\n  No ticket created.\n\n'
+  if _prompt_simple; then _create_ticket; else printf '\n  No ticket created.\n\n'; fi
 
 elif $import_json; then
   _import_import_json "$import_json_src"
@@ -622,11 +620,11 @@ elif [[ -n "$title" && -n "$description" ]]; then
   _create_ticket
 
 else
-  _prompt_ticket && _create_ticket || printf '\n  No ticket created.\n\n'
+  if _prompt_ticket; then _create_ticket; else printf '\n  No ticket created.\n\n'; fi
 fi
 
 # ── JSON output (single-ticket paths) ────────────────────────────────────────
 # --import handles its own output inside _import_import_json
 if $json && ! $import_json; then
-  printf '%s\n' "$_json_created_tickets" | jq '.[0] // empty'
+  printf '%s\n' "$created_ticket"
 fi

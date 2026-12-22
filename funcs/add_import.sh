@@ -8,11 +8,8 @@
 #   - explicit incoming .id when present
 #   - otherwise the proposed_id (legacy batch behavior)
 _build_import_plan() {
-  local raw_items="$1" next_id="$2"
-
-  jq -n \
-    --argjson items "$raw_items" \
-    --argjson start "$next_id" '
+  jq --argjson start "$1" '
+      . as $items |
       [range(0; ($items | length)) as $i | {
         item: ("[item " + ($i | tostring) + "]"),
         source_id: (
@@ -33,11 +30,8 @@ _build_import_plan() {
 # Only dependencies that point at other tickets in the same batch are relevant
 # here, because external tickets cannot point forward into newly allocated IDs.
 _batch_cycle_ids() {
-  local raw_items="$1" import_plan_json="$2"
-
-  jq -rn \
-    --argjson items "$raw_items" \
-    --argjson plan "$import_plan_json" '
+  jq -s '
+      .[0] as $items | .[1] as $plan |
       ($plan | map({key: .ref_id, value: .proposed_id}) | from_entries) as $ref_map |
       [range(0; ($items | length)) as $i | {
         id: $plan[$i].proposed_id,
@@ -133,4 +127,23 @@ _validate_import_field() {
   fi
   errors=$(( errors + 1 ))
   return 0
+}
+
+_import_shape_errors() {
+  jq --arg labels "${DISCIPLINE_LABELS,,}" '
+    def strings: type == "array" and all(.[]; type == "string" and test("[^[:space:]]"));
+    def issue($i; $code): {item: ("[item " + ($i | tostring) + "]"), type: $code};
+    ($labels | split(",") + ["fe","be"]) as $known |
+    [to_entries[] | .key as $i | .value |
+      (if has("disciplines") then
+         if (.disciplines | strings) then
+           .disciplines[] | (ascii_downcase | gsub(" "; "")) as $d |
+           select($known | index($d) == null) | issue($i; "INVALID_DISCIPLINE")
+         else issue($i; "INVALID_DISCIPLINES") end
+       else empty end),
+      (select(has("accountable") and (.accountable | strings | not)) | issue($i; "INVALID_ACCOUNTABLE")),
+      (select(has("dependencies") and (.dependencies | type != "array")) | issue($i; "INVALID_DEPENDENCIES")),
+      (select(.title != null and (.title | type != "string")) | issue($i; "INVALID_TITLE")),
+      (select(any(.description, .body; . != null and type != "string")) | issue($i; "INVALID_DESCRIPTION"))
+    ]'
 }

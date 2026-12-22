@@ -100,7 +100,7 @@ while [[ $# -gt 0 ]]; do
       shift  # consume the flag itself
       [[ $# -eq 0 ]] && _cli_missing_value "$json" "--status"
       raw_status=""
-      while [[ $# -gt 0 && "$1" != --* ]]; do
+      while [[ $# -gt 0 && "$1" != -* ]]; do
         raw_status="${raw_status:+$raw_status }$1"; shift
       done
       status="$(_resolve_status "$raw_status" "$json")"

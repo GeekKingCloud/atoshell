@@ -1256,3 +1256,38 @@ _assert_validation_type() {
   [[ "$output" == *"Frontend, Backend"* ]]
   [[ "$output" == *"Use the narrowest accurate discipline set"* ]]
 }
+
+@test "bulk safety: a batch larger than one argument limit imports from stdin" {
+  jq -n '[range(130) | {title:"T\(.)",description:("x" * 1200),dependencies:[1]}]' > tickets.json
+  run bash -c 'atoshell add --import - --json < tickets.json > results.json'
+  [ "$status" -eq 0 ]
+  jq -e 'length == 130 and all(.[]; .dependencies == [1])' results.json
+}
+
+@test "bulk safety: reject malformed lists and unknown disciplines together before writing" {
+  _write_json '[{"title":"Bad","accountable":"user","disciplines":"Backend"},
+    {"title":"Also bad","disciplines":["Invented"],"dependencies":1},{"title":"Valid"}]'
+  run_split atoshell add --import tickets.json -j
+  assert_json_error_split VALIDATION_FAILED
+  jq -e '.count == 4 and ([.errors[].type] | sort) ==
+    ["INVALID_ACCOUNTABLE","INVALID_DEPENDENCIES","INVALID_DISCIPLINE","INVALID_DISCIPLINES"]' "$BATS_TEST_TMPDIR/stderr"
+  cmp .atoshell/queue.json "$BATS_TEST_DIRNAME/../fixtures/queue.json"
+  cmp .atoshell/meta.json "$BATS_TEST_DIRNAME/../fixtures/meta.json"
+}
+
+@test "bulk safety: reject non-object rows and concatenated arrays" {
+  _write_json '[null,"ticket"]'
+  run_split atoshell add --import tickets.json -j
+  assert_json_error_split INVALID_FORMAT
+  _write_json '[] []'
+  run_split atoshell add --import tickets.json -j
+  assert_json_error_split INVALID_FORMAT
+}
+
+@test "bulk safety: omitted size is the configured label, not an index" {
+  printf '%s\n' 'SIZE_0="1"' 'SIZE_1="2"' 'SIZE_2="3"' 'SIZE_3="5"' 'SIZE_4="8"' >> .atoshell/config.env
+  _write_json '[{"title":"Default"},{"title":"Explicit","size":"3"}]'
+  run atoshell add --import tickets.json -j
+  [ "$status" -eq 0 ]
+  jq -e 'map(.size) == ["3","3"]' <<< "$output"
+}

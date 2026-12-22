@@ -191,7 +191,7 @@ If an imported item includes an `id`, atoshell treats it as an import-local refe
 
 Omitted type, priority, size, and status fields use the project's configured defaults (`TYPE_2`, `PRIORITY_2`, `SIZE_2`, and `STATUS_READY`).
 
-All items are validated before anything is written. Errors across the whole batch are reported together.
+Pass `disciplines`, `accountable`, and `dependencies` as arrays, not comma-separated strings. Configured size labels take precedence over numeric shortcuts (e.g. story points). All items are validated before anything is written. Errors across the whole batch are reported together.
 
 ---
 
