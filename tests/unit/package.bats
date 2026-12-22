@@ -70,7 +70,7 @@ _node_bash_path() {
 
   printf '%s' "$output" > "$BATS_TEST_TMPDIR/npm-pack.json"
   jq -e '
-    .[0].files
+    (if type == "array" then .[0] else .atoshell end).files
     | map(.path) as $paths
     | ($paths | index("package.json"))
     and ($paths | index("atoshell.sh"))

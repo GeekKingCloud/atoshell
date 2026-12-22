@@ -139,7 +139,7 @@ jobs:
 
           npm pack --dry-run --json --pack-destination "$package_dir" > "$package_dir/dry-run.json"
           jq -e '
-            .[0].files
+            (if type == "array" then .[0] else .atoshell end).files
             | map(.path) as $paths
             | ($paths | index("package.json"))
             and ($paths | index("atoshell.sh"))
@@ -218,7 +218,8 @@ jobs:
           $dryRunJson = npm pack $env:GITHUB_WORKSPACE --dry-run --json --pack-destination $packageDir
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $dryRun = $dryRunJson | ConvertFrom-Json
-          $paths = @($dryRun[0].files | ForEach-Object { $_.path })
+          $package = if ($dryRun.atoshell) { $dryRun.atoshell } else { $dryRun[0] }
+          $paths = @($package.files | ForEach-Object { $_.path })
           foreach ($requiredPath in @('package.json', 'atoshell.sh', 'bin/atoshell.js', 'bin/atoshell', 'bin/ato', 'funcs/helpers.sh', '.atoshell.example/config.env', '.assets/logo-with-background.svg')) {
             if ($paths -notcontains $requiredPath) {
               throw "Package dry-run did not include $requiredPath."
