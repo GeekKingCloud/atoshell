@@ -318,3 +318,114 @@ teardown() {
   [ "$(_ticket_file_count 4)" -eq 1 ]
   jq -e '.tickets[] | select(.id == 4 and .status == "Ready")' "$TEST_PROJECT/.atoshell/queue.json" > /dev/null
 }
+
+@test "state IDs: pulled history raises local counter without reusing a number" {
+  printf '%s\n' '{"tickets":[{"id":6,"status":"Done"}]}' > .atoshell/done.json
+  run atoshell add New --body test --json
+  [ "$status" -eq 0 ]
+  jq -e '.id == 7' <<< "$output"
+  [ "$(_ticket_file_count 6)" -eq 1 ]
+  jq -e '.next_id == 8' .atoshell/meta.json
+}
+
+@test "state IDs: duplicate selectors stop deletes and cross-file moves before mutation" {
+  cp .atoshell/queue.json .atoshell/backlog.json
+  for op in 'delete 1 --yes' 'move 1 done'; do
+    run_split atoshell $op --json
+    assert_json_error_split DUPLICATE_TICKET_ID
+    [ "$(_ticket_file_count 1)" -eq 2 ]
+    cmp .atoshell/queue.json .atoshell/backlog.json
+  done
+}
+
+@test "journal safety: failed backup must not stage or publish a ticket" {
+  load_atoshell_helpers
+  _state_lock_acquire
+  _state_transaction_begin
+  cp() { return 1; }
+  run jq_inplace "$QUEUE_FILE" '.tickets = []'
+  unset -f cp
+  local staged=false
+  if [[ -s .atoshell/.transaction/manifest.tsv || -e .atoshell/.transaction/after/1 ]]; then staged=true; fi
+  _state_lock_release
+  [ "$status" -ne 0 ]
+  [ "$staged" = false ]
+  cmp "$QUEUE_FILE" "$BATS_TEST_DIRNAME/../fixtures/queue.json"
+}
+
+@test "journal safety: failed restore retains the original for the next read" {
+  load_atoshell_helpers
+  mkdir -p .atoshell/.transaction/before
+  cp "$QUEUE_FILE" .atoshell/.transaction/before/1
+  printf '1\t%s\n' "$QUEUE_FILE" > .atoshell/.transaction/manifest.tsv
+  printf '{"tickets":[]}\n' > "$QUEUE_FILE"
+  mv() { return 1; }
+  run _with_state_lock :
+  unset -f mv
+  [ "$status" -ne 0 ]
+  [ -s .atoshell/.transaction/before/1 ]
+  [ ! -d .atoshell/.lock ]
+  run atoshell show 1 --json
+  [ "$status" -eq 0 ]
+  jq -e '.id == 1' <<< "$output"
+  [ ! -d .atoshell/.transaction ]
+}
+
+@test "journal safety: missing stage or failed publication cannot commit" {
+  load_atoshell_helpers
+  _state_lock_acquire
+  _state_transaction_begin
+  jq_inplace "$QUEUE_FILE" '.tickets = []'
+  mv() { return 1; }
+  run _state_transaction_commit
+  unset -f mv
+  local rename_status=$status
+  rm -f .atoshell/.transaction/after/1
+  run _state_transaction_commit
+  _state_lock_release
+  [ "$rename_status" -ne 0 ]
+  [ "$status" -ne 0 ]
+  cmp "$QUEUE_FILE" "$BATS_TEST_DIRNAME/../fixtures/queue.json"
+}
+
+@test "state errors: no project is not an empty queue" {
+  cd "$BATS_TEST_TMPDIR"
+  run_split atoshell show next -j
+  assert_json_error_split PROJECT_NOT_FOUND
+}
+
+@test "state errors: malformed or unsafe rows cannot look like no work" {
+  for payload in '{' '{"tickets":[{"id":"invalid","status":"Ready"}]}' '{"tickets":{}}'; do
+    printf '%s\n' "$payload" > .atoshell/queue.json
+    run_split atoshell show next --json
+    assert_json_error_split INVALID_STATE
+    run_split atoshell take next --json
+    assert_json_error_split INVALID_STATE
+  done
+}
+
+@test "state errors: contention has a distinct JSON code" {
+  load_atoshell_helpers
+  json=true
+  mkdir .atoshell/.lock
+  run _state_lock_print_error
+  jq -e '.error == "STATE_LOCKED"' <<< "$output"
+}
+
+@test "trust: malformed arithmetic budgets fail before ranking" {
+  printf 'UNBLOCK_P1_BUDGET="1+2"\n' >> .atoshell/config.env
+  run_split atoshell show next --json
+  assert_json_error_split INVALID_CONFIG
+}
+
+@test "trust: empty P1 budget promotes even XL prerequisites" {
+  printf 'UNBLOCK_P1_BUDGET=""\n' >> .atoshell/config.env
+  printf '%s\n' '{"tickets":[
+    {"id":1,"status":"Ready","priority":"P1","dependencies":[2]},
+    {"id":2,"status":"Ready","priority":"P3","size":"XL"},
+    {"id":3,"status":"Ready","priority":"P2","size":"S"}
+  ]}' > .atoshell/queue.json
+  run atoshell show next -j
+  [ "$status" -eq 0 ]
+  jq -e '.id == 2' <<< "$output"
+}

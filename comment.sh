@@ -18,14 +18,14 @@
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 action="add"
 as=""
 id="" text="" comment_id=""
-json=false
-_cli_json_requested "$@" && json=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -81,7 +81,7 @@ if [[ "$action" == "delete" ]]; then
     _cli_error "$json" "COMMENT_NOT_FOUND" "comment #$comment_id does not exist on ticket #$id." "id" "$id" "comment" "$comment_id"
   fi
 
-  _state_lock_acquire
+  _state_write_lock
   src_file=$(_find_ticket_file "$id")
   cmt_count=$(jq --arg id "$id" '.tickets[] | select(.id | tostring == $id) | .comments | length' "$src_file")
   if [[ "$idx" -lt 0 || "$idx" -ge "$cmt_count" ]]; then
@@ -125,7 +125,7 @@ if [[ "$action" == "update" ]]; then
   fi
 
   text="$(_sanitize_text "$text")"
-  _state_lock_acquire
+  _state_write_lock
   src_file=$(_find_ticket_file "$id")
   cmt_count=$(jq --arg id "$id" '.tickets[] | select(.id | tostring == $id) | .comments | length' "$src_file")
   if [[ "$idx" -lt 0 || "$idx" -ge "$cmt_count" ]]; then
@@ -160,7 +160,7 @@ fi
 
 text="$(_sanitize_text "$text")"
 author="$(_resolve_actor "$as" "$json")"
-_state_lock_acquire
+_state_write_lock
 src_file=$(_find_ticket_file "$id")
 _state_transaction_begin
 jq_inplace "$src_file" \

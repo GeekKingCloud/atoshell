@@ -32,6 +32,8 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/algorithms.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup
 
 # ── Parse flags ───────────────────────────────────────────────────────────────
@@ -47,8 +49,6 @@ declare -a acct_ids=()
 declare -a dep_ids=()
 as=""
 any_changes=false
-json=false
-_cli_json_requested "$@" && json=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -292,7 +292,7 @@ _edit_record() {
   applied_changes=true
 }
 
-_state_lock_acquire
+_state_write_lock
 src_file="$(_find_ticket_file "$ticket_id")"
 
 if [[ "$disc_action" == "remove" && "${#resolved_disc_ids[@]}" -gt 0 ]]; then

@@ -30,12 +30,13 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/algorithms.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 scope="" type="" priority="" size="" disciplines="" as=""
-force=false json=false
-_cli_json_requested "$@" && json=true
+force=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -91,26 +92,15 @@ done
 assignee="$(_resolve_actor "$as" "$json")"
 stamp="$assignee"
 
-_state_lock_acquire
+_state_write_lock
 
 # ── Resolve 'next' via ranking algorithm ──────────────────────────────────────
 if [[ "$scope" == "next" ]]; then
   ranked_ready_json='[]'
   topo_count=0
   _rank_ready_tickets
-  next_ticket=$(jq -c \
-    --argjson n "$topo_count" \
-    --arg ft "${type,,}" --arg fp "${priority,,}" \
-    --arg fsz "${size,,}" --arg fd "${disciplines,,}" '
-    def ml(v;l): l == "" or (v as $x | l | split(",") | any(. == $x));
-    def mld(arr;l): l == "" or (arr | map(ascii_downcase) | any(ml(.;l)));
-    .[0:$n] | map(select(
-      ml((.type // "") | ascii_downcase; $ft) and
-      ml((.priority // "") | ascii_downcase; $fp) and
-      ml((.size // "") | ascii_downcase; $fsz) and
-      mld((.disciplines // []); $fd)
-    )) | .[0] // empty
-  ' <<< "$ranked_ready_json")
+  next_ticket=$(_next_ticket "$assignee" "$type" "$priority" "$size" "$disciplines")
+
   if [[ -z "$next_ticket" ]]; then
     if $json; then _json_error "NO_READY_TICKETS"
     else

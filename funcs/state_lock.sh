@@ -26,6 +26,7 @@ _state_lock_mtime_epoch() {
 }
 
 _state_lock_print_error() {
+  [[ ${json:-false} == true ]] && _json_error STATE_LOCKED
   local lock_dir meta
 
   lock_dir="$(_state_lock_dir)"
@@ -152,14 +153,17 @@ _state_lock_acquire() {
 
   _STATE_LOCK_HELD=true
   trap _state_lock_release EXIT
-  _state_transaction_recover
+  if ! _state_transaction_recover; then
+    _state_lock_release
+    _cli_error "${json:-false}" RECOVERY_FAILED 'cannot restore state; journal retained.'
+  fi
 }
 
 _state_lock_release() {
   if [[ "${_STATE_LOCK_HELD:-false}" == true ]]; then
     if declare -F _state_transaction_recover >/dev/null &&
       [[ "${_STATE_TRANSACTION_ACTIVE:-false}" == true ]]; then
-      _state_transaction_recover
+      _state_transaction_recover || printf 'Error: rollback failed; journal retained.\n' >&2
     fi
     rm -rf "$(_state_lock_dir)"
     _STATE_LOCK_HELD=false

@@ -429,7 +429,8 @@ atoshell take next --as 1        # shorthand for agent-1
 - `--as` is only allowed in non-interactive mode and only accepts `agent-N` or a bare positive number. Omit `--as` to use `[agent]`.
 - Warns if the ticket is already In Progress — use `--force` to suppress.
 - Errors and does nothing if the ticket is Done — use `--force` to override, or use `atoshell move` / `atoshell edit` to reopen it first. `--force` cannot be combined with `next`.
-- Exits 1 if the ticket is currently assigned to other users — use `--force` to override.
+- `next` skips other owners and tickets with unfinished prerequisites, even when filters hide those prerequisites. `show next` uses your configured username; `take next` uses the claiming actor.
+- Explicit IDs bypass dependency ordering. If other people are assigned, taking by ID requires `--force`.
 
 ---
 
@@ -553,6 +554,11 @@ Each project gets a `.atoshell/` directory:
 ```
 
 `queue.json`, `backlog.json`, and `done.json` are shared project state. `config.env` and `meta.json` are local-only.
+
+Use one authoritative checkout for writers. A local lock cannot coordinate worktrees,
+Git merges or another host. Stop writers during pulls. Writes raise a stale counter above
+all shared IDs and refuse duplicate IDs (`DUPLICATE_TICKET_ID`); resolve conflicting
+tickets and their dependency references before retrying.
 
 Ticket schema:
 
@@ -683,6 +689,8 @@ SIZE_4="8"
 ```
 
 ### Dependency budgets
+
+Use a blank value for unlimited promotion or a whole number.
 Ready-ticket ranking is built to find quick value without losing sight of
 important blocked work. Atoshell first orders Ready tickets by dependencies
 (a Kahn-style topological ranking), then applies priority, size, filters, and the

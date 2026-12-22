@@ -34,6 +34,8 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/algorithms.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/add_import.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup
 
 # ── Parse flags ───────────────────────────────────────────────────────────────
@@ -43,8 +45,6 @@ declare -a disciplines=()
 declare -a dependencies=()
 declare -a accountable=()
 as=""
-json=false
-_cli_json_requested "$@" && json=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -393,7 +393,7 @@ _import_import_json() {
     return
   fi
 
-  _state_lock_acquire
+  _state_write_lock
   local next_id import_plan_json existing_ids_json ref_ids_json valid_ids_json
   local batch_ref_to_proposed_json duplicate_ref_ids_json
   next_id=$(jq '.next_id' "$META_FILE")

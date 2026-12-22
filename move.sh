@@ -21,14 +21,14 @@
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup_readonly
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 ids_raw=""
 as=""
-json=false
 status_parts=()
-_cli_json_requested "$@" && json=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -94,7 +94,7 @@ for ticket_id in "${ids[@]}"; do
   seen_ids+="$ticket_id,"
 done
 
-_state_lock_acquire
+_state_write_lock
 for ticket_id in "${ids[@]}"; do
   ticket_id="${ticket_id// /}"
   jq -s -e --arg id "$ticket_id" '

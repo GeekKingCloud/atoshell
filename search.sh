@@ -14,12 +14,12 @@
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup_readonly
 
 # ── Parse flags ───────────────────────────────────────────────────────────────
 query=""
-json=false
-_cli_json_requested "$@" && json=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

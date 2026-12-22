@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Reconcile the local counter with all shared tickets under the write lock and reject duplicate IDs.
+
 ## [2.3.2]
 
 ### Fixed

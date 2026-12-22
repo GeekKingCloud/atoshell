@@ -480,3 +480,48 @@ load '../helpers/setup'
   [[ "$output" == *"Frontend, Backend"* ]]
   [[ "$output" == *"matches your capability area"* ]]
 }
+
+_open_chain() {
+  printf '%s\n' '{"tickets":[
+    {"id":1,"title":"UI","status":"Ready","priority":"P0","accountable":["agent-1"]},
+    {"id":2,"title":"API","status":"Ready","priority":"P1","dependencies":[1],"disciplines":["Backend"]},
+    {"id":3,"title":"Free","status":"Ready","priority":"P2","disciplines":["Backend"]}
+  ]}' > .atoshell/queue.json
+}
+
+@test "eligibility: filtered take cannot virtually complete a prerequisite" {
+  _open_chain
+  run atoshell take next --as 2 --disciplines Backend --json
+  [ "$status" -eq 0 ]
+  jq -e '.id == 3 and .accountable == ["agent-2"]' <<< "$output"
+}
+
+@test "eligibility: preview skips work waiting for another owner" {
+  _open_chain
+  run atoshell show next --json
+  [ "$status" -eq 0 ]
+  jq -e '.id == 3 and .blocked == false' <<< "$output"
+}
+
+@test "eligibility: skip incompatible assignments instead of failing the claim" {
+  _open_chain
+  run atoshell take next --as 2 --json
+  [ "$status" -eq 0 ]
+  jq -e '.id == 3' <<< "$output"
+  run atoshell take next --as 1 --json
+  [ "$status" -eq 0 ]
+  jq -e '.id == 1' <<< "$output"
+}
+
+@test "eligibility: competing actors cannot both claim the only available ticket" {
+  atoshell take next --as 1 --json > first 2> first.err &
+  one=$!
+  atoshell take next --as 2 --json > second 2> second.err &
+  two=$!
+  successes=0
+  if wait "$one"; then ((successes+=1)); fi
+  if wait "$two"; then ((successes+=1)); fi
+  [ "$successes" -eq 1 ]
+  jq -es 'length == 1 and .[0].id == 1' first second
+  jq -es 'length == 1 and .[0].error == "NO_READY_TICKETS"' first.err second.err
+}

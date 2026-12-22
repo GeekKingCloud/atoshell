@@ -16,13 +16,13 @@
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup
 
 # ── Parse flags ───────────────────────────────────────────────────────────────
 yes=false
-json=false
 ids=()
-_cli_json_requested "$@" && json=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -102,6 +102,7 @@ else
   confirmed_ids=("${ids[@]}")
 fi
 
+_state_write_lock
 if $json; then
   declare -A json_seen_ids=()
   for id in "${confirmed_ids[@]+"${confirmed_ids[@]}"}"; do
@@ -110,14 +111,7 @@ if $json; then
     fi
     json_seen_ids["$id"]=1
 
-    found=false
-    for state_file in "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE"; do
-      if jq -e --arg id "$id" 'any(.tickets[]; .id | tostring == $id)' "$state_file" >/dev/null 2>&1; then
-        found=true
-        break
-      fi
-    done
-    $found || _cli_error "$json" "TICKET_NOT_FOUND" "ticket #$id not found." "id" "$id"
+    src_file=$(_find_ticket_file "$id" 2>/dev/null) || _cli_error "$json" "TICKET_NOT_FOUND" "ticket #$id not found." "id" "$id"
   done
 fi
 
@@ -130,10 +124,10 @@ if [[ "${#confirmed_ids[@]}" -eq 0 ]]; then
   exit 0
 fi
 
-_state_lock_acquire
 _state_transaction_begin
 for id in "${confirmed_ids[@]+"${confirmed_ids[@]}"}"; do
   if ! src_file=$(_find_ticket_file "$id" 2>/dev/null); then
+    $json && _json_error TICKET_NOT_FOUND id "$id"
     _outf '  Error: ticket #%s not found.\n' "$(_terminal_safe_line "$id")" >&2
     failed=true
     continue

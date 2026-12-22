@@ -12,10 +12,29 @@ _ensure_files() {
   [[ -f "$DONE_FILE" ]]    || printf '{"tickets":[]}\n' > "$DONE_FILE"
   [[ -f "$META_FILE" ]]    || printf '{}\n' > "$META_FILE"
 
-  # Seed next_id in meta.json if missing; scan existing tickets to avoid ID collisions.
-  if [[ "$(jq '.next_id // null' "$META_FILE" 2>/dev/null)" == "null" ]]; then
-    local seed
-    seed=$(( $(jq -rs '[.[].tickets[].id] | max // 0' "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE") + 1 ))
+  _reconcile_ids
+}
+
+_ticket_id_floor() {
+  jq -ner --slurpfile queue "$QUEUE_FILE" --slurpfile backlog "$BACKLOG_FILE" --slurpfile done "$DONE_FILE" '
+    def valid_id: type == "number" and . >= 1 and . < 9007199254740991 and floor == .;
+    if all($queue, $backlog, $done; length == 1 and (.[0].tickets | type == "array"))
+    then [$queue, $backlog, $done | .[0].tickets[]]
+    else error("invalid ticket file") end |
+    if all(.[]; (.id | valid_id) and ((.dependencies // []) | type == "array" and all(.[]; valid_id)))
+    then map(.id) else error("invalid ticket ID") end |
+    if length == (unique | length) then (max // 0) + 1 else "duplicate" end
+  ' 2>/dev/null
+}
+
+_reconcile_ids() {
+  local seed current
+  seed=$(_ticket_id_floor) || _cli_error "${json:-false}" INVALID_STATE 'invalid ticket data.'
+  [[ "$seed" != duplicate ]] || _cli_error "${json:-false}" DUPLICATE_TICKET_ID 'duplicate ticket IDs; reconcile shared files first.'
+  current=$(jq -es 'select(length == 1) | .[0] | select(type == "object") | .next_id // 0 |
+    select(type == "number" and floor == . and . >= 0 and . < 9007199254740991)' "$META_FILE" 2>/dev/null) ||
+    _cli_error "${json:-false}" INVALID_STATE 'invalid ticket counter.'
+  if (( current < seed )); then
     jq_inplace "$META_FILE" --argjson n "$seed" '.next_id = $n'
   fi
 }
@@ -28,11 +47,19 @@ _setup() {
   _with_state_lock _ensure_files
 }
 
+# Re-check IDs under the lock that guards the mutation: a pull may have landed since setup.
+_state_write_lock() {
+  _state_lock_acquire || return 1
+  _require_readable_state_files
+  _reconcile_ids
+}
+
 _require_readable_state_files() {
   local file
 
   for file in "$BACKLOG_FILE" "$QUEUE_FILE" "$DONE_FILE"; do
     [[ -f "$file" ]] && continue
+    [[ ${json:-false} == true ]] && _json_error INVALID_STATE "file" "${file##*/}"
     printf 'Error: missing state file %s.\n' "$(_terminal_safe_line "$file")" >&2
     printf 'Run "atoshell update" to repair this project.\n' >&2
     exit 1
@@ -52,12 +79,9 @@ _setup_readonly() {
   fi
 
   _require_readable_state_files
+  _ticket_id_floor >/dev/null || _cli_error "${json:-false}" INVALID_STATE 'invalid ticket data.'
 }
 
-# ── Ticket file lookup and movement ──────────────────────────────────────────
-
-# Find which file contains a ticket by id. Checks queue -> backlog -> done.
-# Prints the file path to stdout, or exits with an informative error if not found.
 _find_ticket_file() {
   local id="$1"
   local file
@@ -118,8 +142,8 @@ _next_id() {
   local id meta_file
 
   meta_file="$(_state_transaction_current_file "$META_FILE")"
-  id="$(jq '.next_id' "$meta_file")"
-  jq_inplace "$META_FILE" '.next_id += 1'
+  id="$(jq '.next_id' "$meta_file")" || return 1
+  jq_inplace "$META_FILE" '.next_id += 1' || return 1
 
   printf '%s' "$id"
 }

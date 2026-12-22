@@ -277,3 +277,19 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == *"Usage"* ]]
 }
+
+@test "delete race: losing one target before lock acquisition aborts the JSON batch" {
+  local real_mkdir
+  real_mkdir=$(command -v mkdir)
+  cat > "$BATS_TEST_TMPDIR/bin/mkdir" <<EOF
+#!/usr/bin/env bash
+if [[ \$1 == */.lock ]]; then
+  printf '{"tickets":[]}\n' > .atoshell/backlog.json
+fi
+exec "$real_mkdir" "\$@"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/mkdir"
+  run_split atoshell delete 1,4 --yes --json
+  assert_json_error_split TICKET_NOT_FOUND
+  cmp .atoshell/queue.json "$BATS_TEST_DIRNAME/../fixtures/queue.json"
+}

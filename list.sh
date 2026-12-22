@@ -33,12 +33,13 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/algorithms.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup_readonly
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 type="" priority="" size="" status="" disciplines="" acct=""
-scope="active" json=false
-_cli_json_requested "$@" && json=true
+scope="active"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

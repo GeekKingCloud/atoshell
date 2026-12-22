@@ -72,6 +72,7 @@ _resolve_project() {
     done
   fi
 
+  [[ ${json:-false} == true ]] && _json_error PROJECT_NOT_FOUND
   printf 'Error: no .atoshell/ found in current directory.\n' >&2
   printf 'Run "atoshell init" to initialise a project here.\n' >&2
   exit 1

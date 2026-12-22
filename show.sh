@@ -21,12 +21,13 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/algorithms.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup_readonly
 
 # ── Parse flags ───────────────────────────────────────────────────────────────
 scope=""
-details=false done=false all=false full=false json=false
-_cli_json_requested "$@" && json=true
+details=false done=false all=false full=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -77,12 +78,8 @@ if [[ "$scope" == "next" ]]; then
   ranked_ready_json='[]'
   topo_count=0
   _rank_ready_tickets
-  next_ticket=$(jq -c --argjson n "$topo_count" --arg u "$USERNAME" '
-    .[0:$n] | map(select(
-      ((.accountable // []) | length == 0) or
-      ((.accountable // []) | any(. == $u))
-    )) | .[0] // empty
-  ' <<< "$ranked_ready_json")
+  next_ticket=$(_next_ticket "$USERNAME" "" "" "" "")
+
   if [[ -z "$next_ticket" ]]; then
     if $json; then _json_error "NO_READY_TICKETS"
     else

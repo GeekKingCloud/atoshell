@@ -24,7 +24,7 @@ _check_cyclic_deps() {
   local graph_json
   graph_json=$(jq -s '
     [.[].tickets[] | {id: (.id | tostring), deps: ((.dependencies // []) | map(tostring))}]
-  ' "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE" 2>/dev/null || echo '[]')
+  ' "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE")
 
   if [[ ${#extra_deps[@]} -gt 0 ]]; then
     local extra_json
@@ -71,20 +71,20 @@ _check_cyclic_deps() {
 # Outputs (via declare -g):
 #   ranked_ready_json  — ordered array of all Ready tickets; tickets beyond
 #                          topo_count annotated with _block_reason: "blocked"|"cycle"
-#   topo_count         — index boundary: [0:topo_count] are actionable, rest blocked/cyclic
+#   topo_count         — index boundary: [0:topo_count] are schedulable, rest blocked/cyclic
 _rank_ready_tickets() {
   # Build the set of "satisfied" dep IDs — deps that don't need to be waited on.
   # Includes only done tickets.
   # A dep pointing at any of these is treated as already fulfilled.
   local _satisfied_ids
   _satisfied_ids=$(jq '[.tickets[].id] | map(tostring)' \
-    "$DONE_FILE" 2>/dev/null || echo '[]')
+    "$DONE_FILE")
 
   local _all_ready_json
   _all_ready_json=$(jq -c \
     --arg status "$STATUS_READY" \
     '[.tickets[] | select(.status == $status)]' \
-    "$QUEUE_FILE" 2>/dev/null || echo '[]')
+    "$QUEUE_FILE")
 
   local _rr_ticket_count
   _rr_ticket_count=$(jq 'length' <<< "$_all_ready_json")
@@ -158,7 +158,7 @@ _rank_ready_tickets() {
   # Build in-degree counts and reverse-dep map across ready-deps only.
   # Any ticket not drained by the BFS is part of a cycle.
   declare -A _kahn_in _kahn_rdeps_c _kahn_proc_set
-  declare -a _kahn_q=() _kahn_proc=()
+  declare -a _kahn_q=()
 
   local _tid _dep _cnt _cur_node _consumer
   # Count how many ready deps each ticket is waiting on (in-degree).
@@ -189,7 +189,6 @@ _rank_ready_tickets() {
   while (( _kahn_head < ${#_kahn_q[@]} )); do
     _cur_node="${_kahn_q[$_kahn_head]}"
     _kahn_head=$(( _kahn_head + 1 ))
-    _kahn_proc+=("$_cur_node")
     _kahn_proc_set["$_cur_node"]=true
     for _consumer in ${_kahn_rdeps_c["$_cur_node"]:-}; do
       _kahn_in["$_consumer"]=$(( _kahn_in["$_consumer"] - 1 ))
@@ -202,7 +201,7 @@ _rank_ready_tickets() {
   for _tid in "${_ticket_ids[@]}"; do
     if [[ -z "${_kahn_proc_set[$_tid]+_}" ]]; then
       _is_cyclic["$_tid"]=true
-      printf '[WARN] Ticket #%s is part of a dependency cycle.\n' "$_tid" >&2
+      [[ ${json:-false} == true ]] || printf '[WARN] Ticket #%s is part of a dependency cycle.\n' "$_tid" >&2
     fi
   done
 
@@ -249,7 +248,7 @@ _rank_ready_tickets() {
 
   local _p0_budget _p1_budget _local_pri _trans_deps _total_cost _dep_id _dep_priority _dep_cost _promote
   _p0_budget="${UNBLOCK_P0_BUDGET:-}"
-  _p1_budget="${UNBLOCK_P1_BUDGET:-3}"
+  _p1_budget="${UNBLOCK_P1_BUDGET-3}"
 
   for _tid in "${_sorted_ids[@]}"; do
     [[ "${_is_cyclic[$_tid]:-}" == "true" ]] && continue
@@ -273,7 +272,7 @@ _rank_ready_tickets() {
     if [[ "${_ticket_priority[$_tid]}" == "$PRIORITY_0" ]]; then
       [[ -z "$_p0_budget" || "$_total_cost" -le "$_p0_budget" ]] && _promote=true
     elif [[ "${_ticket_priority[$_tid]}" == "$PRIORITY_1" ]]; then
-      (( _total_cost <= _p1_budget )) && _promote=true
+      [[ -z "$_p1_budget" || "$_total_cost" -le "$_p1_budget" ]] && _promote=true
     fi
     if $_promote; then
       for _dep_id in "${_trans_deps[@]}"; do
@@ -402,4 +401,20 @@ _rank_ready_tickets() {
         elif ($blocked | any(. == $oid)) then . + {_block_reason: "blocked"}
         else . end ]' <<< "$_all_ready_json")
   fi
+}
+
+_next_ticket() {
+  # A topological order assumes earlier tasks finish. Filters cannot make that true.
+  jq -c --slurpfile done "$DONE_FILE" --arg closed "$STATUS_DONE" \
+    --arg actor "$1" --arg ft "${2,,}" --arg fp "${3,,}" \
+    --arg fsz "${4,,}" --arg fd "${5,,}" '
+    def matches($value; $filter): $filter == "" or ($filter | split(",") | index($value | ascii_downcase) != null);
+    ($done[0].tickets | map(select(.status == $closed) | .id)) as $resolved |
+    first(.[] | select(
+      all((.dependencies // [])[]; . as $id | $resolved | index($id) != null) and
+      all((.accountable // [])[]; . == $actor) and
+      matches(.type // ""; $ft) and matches(.priority // ""; $fp) and matches(.size // ""; $fsz) and
+      ($fd == "" or any((.disciplines // [])[]; matches(.; $fd)))
+    ))
+  ' <<< "$ranked_ready_json"
 }

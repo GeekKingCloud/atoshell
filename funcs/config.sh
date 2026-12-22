@@ -22,6 +22,13 @@ _load_config() {
   [[ -f "$CONFIG_FILE" ]] && _load_config_file "$CONFIG_FILE"
   unset DISCIPLINES
 
+  # Budgets reach Bash arithmetic, which would evaluate expressions in them.
+  local key
+  for key in UNBLOCK_P0_BUDGET UNBLOCK_P1_BUDGET; do
+    [[ -z ${!key} || ${!key} =~ ^[0-9]+$ ]] ||
+      _cli_error "${json:-false}" INVALID_CONFIG "$key must be blank or a whole number." key "$key"
+  done
+
   # Resolve author from project config only. Missing USERNAME stays visible.
   if [[ -z "${USERNAME:-}" ]]; then
     USERNAME="undefined"
