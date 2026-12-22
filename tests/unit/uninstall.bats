@@ -57,27 +57,31 @@ _copy_package_install() {
   run atoshell uninstall
   [ "$status" -eq 0 ]
 }
+_make_launchers() {
+  local path
+  for path in "$@"; do printf 'exec "%s/atoshell.sh" "$@"\n' "$INSTALL_DIR" > "$path"; done
+}
 @test "uninstall: removes atoshell wrapper when present" {
-  touch "$BIN_DIR/atoshell"
+  _make_launchers "$BIN_DIR/atoshell"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [ ! -f "$BIN_DIR/atoshell" ]
 }
 @test "uninstall: removes ato wrapper when present" {
-  touch "$BIN_DIR/ato"
+  _make_launchers "$BIN_DIR/ato"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [ ! -f "$BIN_DIR/ato" ]
 }
 @test "uninstall: removes both wrappers when both present" {
-  touch "$BIN_DIR/atoshell" "$BIN_DIR/ato"
+  _make_launchers "$BIN_DIR/atoshell" "$BIN_DIR/ato"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [ ! -f "$BIN_DIR/atoshell" ]
   [ ! -f "$BIN_DIR/ato" ]
 }
 @test "uninstall: removes Windows cmd wrappers when present" {
-  touch "$BIN_DIR/atoshell.cmd" "$BIN_DIR/ato.cmd"
+  _make_launchers "$BIN_DIR/atoshell.cmd" "$BIN_DIR/ato.cmd"
   touch "$BIN_DIR/atom" "$BIN_DIR/atoshell-preview"
   run atoshell uninstall
   [ "$status" -eq 0 ]
@@ -101,13 +105,13 @@ _copy_package_install() {
 
 # ── 3. Output content ─────────────────────────────────────────────────────────
 @test "uninstall: output contains 'REMOVED' for atoshell" {
-  touch "$BIN_DIR/atoshell"
+  _make_launchers "$BIN_DIR/atoshell"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [[ "$output" == *"REMOVED"*"atoshell"* ]]
 }
 @test "uninstall: output contains 'REMOVED' for ato" {
-  touch "$BIN_DIR/ato"
+  _make_launchers "$BIN_DIR/ato"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [[ "$output" == *"REMOVED"*"ato"* ]]
@@ -171,4 +175,13 @@ _copy_package_install() {
 @test "uninstall: purge alias works" {
   run atoshell purge
   [ "$status" -eq 0 ]
+}
+
+@test "wrapper ownership: keep unrelated executables and links" {
+  printf 'personal tool\n' > "$BIN_DIR/ato"
+  ln -s ato "$BIN_DIR/atoshell"
+  run atoshell uninstall
+  [ "$status" -eq 0 ]
+  [ -e "$BIN_DIR/atoshell" ]  # Git Bash copies instead of linking
+  [ "$(<"$BIN_DIR/ato")" = 'personal tool' ]
 }

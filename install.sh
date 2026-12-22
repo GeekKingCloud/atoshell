@@ -158,6 +158,16 @@ for _dep in bash git jq; do
 done
 
 # ── Install or update ─────────────────────────────────────────────────────────
+# Every launcher generation execs atoshell.sh; anything else on these names belongs to another tool.
+for _cmd in atoshell ato atoshell.cmd ato.cmd; do
+  _path="$BIN_DIR/$_cmd"
+  [[ -e $_path || -L $_path ]] || continue
+  if [[ -L $_path || ! -f $_path ]] || ! grep -q 'atoshell\.sh' "$_path"; then
+    printf 'Error: refusing to overwrite %s: it is not an atoshell launcher.\n' "$_path" >&2
+    exit 1
+  fi
+done
+
 if [[ -d "$INSTALL_DIR/.git" ]]; then
   printf 'Updating existing install at %s...\n' "$INSTALL_DIR"
   git -C "$INSTALL_DIR" pull --ff-only

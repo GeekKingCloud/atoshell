@@ -337,17 +337,36 @@ EOF
   run atoshell install
   [ "$status" -ne 0 ]
 }
-@test "install: rerun overwrites stale wrappers in BIN_DIR" {
+@test "install: rerun rewrites older atoshell wrappers in BIN_DIR" {
   mkdir -p "$BIN_DIR"
-  printf '#!/usr/bin/env bash\necho stale\n' > "$BIN_DIR/atoshell"
-  printf '#!/usr/bin/env bash\necho stale\n' > "$BIN_DIR/ato"
-  printf 'old wrapper\n' > "$BIN_DIR/atoshell.cmd"
-  printf 'old wrapper\n' > "$BIN_DIR/ato.cmd"
-  chmod +x "$BIN_DIR/atoshell" "$BIN_DIR/ato"
+  printf '#!/usr/bin/env bash\nexec "/old/atoshell/atoshell.sh" "$@"\n' > "$BIN_DIR/atoshell"
+  printf '#!/usr/bin/env bash\nexec "/old/atoshell/atoshell.sh" "$@"\n' > "$BIN_DIR/ato"
+  printf '@echo off\r\n"bash" "C:\\old\\atoshell.sh" %%*\r\n' > "$BIN_DIR/atoshell.cmd"
+  printf '@echo off\r\n"bash" "C:\\old\\atoshell.sh" %%*\r\n' > "$BIN_DIR/ato.cmd"
   run atoshell install
   [ "$status" -eq 0 ]
+  [ -x "$BIN_DIR/atoshell" ]
+  [ -x "$BIN_DIR/ato" ]
   grep -q "$INSTALL_DIR" "$BIN_DIR/atoshell"
   grep -q "$INSTALL_DIR" "$BIN_DIR/ato"
   grep -q "$INSTALL_DIR" "$BIN_DIR/atoshell.cmd"
   grep -q "$INSTALL_DIR" "$BIN_DIR/ato.cmd"
+}
+
+@test "wrapper ownership: refuse foreign commands before changing any launcher" {
+  mkdir -p "$BIN_DIR"
+  printf 'personal tool\n' > "$BIN_DIR/ato"
+  run atoshell install
+  [ "$status" -ne 0 ]
+  [ "$(<"$BIN_DIR/ato")" = 'personal tool' ]
+  [ ! -e "$BIN_DIR/atoshell" ]
+}
+
+@test "wrapper ownership: do not follow a launcher symlink" {
+  mkdir -p "$BIN_DIR"
+  printf 'safe\n' > target
+  ln -s "$PWD/target" "$BIN_DIR/atoshell"
+  run atoshell install
+  [ "$status" -ne 0 ]
+  [ "$(<target)" = safe ]
 }
