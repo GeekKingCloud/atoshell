@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
 # search.sh — Search ticket content across titles, descriptions, and comments
-#
-# Usage:
-#   atoshell search <query> [options]
-#
-# Aliases: hiku, crawl, find
-#
-# Options (Output):
-#   --json|-j  Output matching tickets as a JSON array (agent-friendly)
-#   --help|-h  Show 'search' usage help and exit
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
@@ -18,7 +8,6 @@ json=false
 _cli_json_requested "$@" && json=true
 _setup_readonly
 
-# ── Parse flags ───────────────────────────────────────────────────────────────
 query=""
 
 while [[ $# -gt 0 ]]; do
@@ -38,7 +27,6 @@ done
 
 [[ -z "$query" ]] && _cli_error "$json" "MISSING_ARGUMENT" "missing search query." "argument" "query"
 
-# ── Shared: collect matching tickets from all files ───────────────────────────
 files=()
 for f in "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE"; do
   [[ -f "$f" ]] && files+=("$f")
@@ -56,13 +44,11 @@ _search_filter='[ .[].tickets[] | select(
   any((.comments // [])[]; (.text // "") | ascii_downcase | contains($q))
 ) ]'
 
-# ── JSON output ───────────────────────────────────────────────────────────────
 if $json; then
   jq -rs --arg q "${query,,}" "$_search_filter" "${files[@]}"
   exit 0
 fi
 
-# ── Human output ──────────────────────────────────────────────────────────────
 display_query="$(_terminal_safe_line "$query")"
 printf '\n  Searching for "%s"...\n\n' "$display_query"
 

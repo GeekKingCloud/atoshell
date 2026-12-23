@@ -7,7 +7,6 @@
 
 load '../helpers/setup'
 
-# ── 1. help ───────────────────────────────────────────────────────────────────
 @test "atoshell help: exit code 0" {
   run atoshell help
   [ "$status" -eq 0 ]
@@ -37,25 +36,18 @@ load '../helpers/setup'
   [[ "$output" == *"  version    | --version  | -v                      — Print the atoshell version"* ]]
   [[ "$output" == *"  install                                           — Install atoshell on this machine"* ]]
 }
-@test "atoshell menu and README use the complete measured menu grid" {
-  local source_line rendered before i
-  local -a runtime_rows=() readme_rows=()
-
-  while IFS= read -r source_line; do
-    rendered="${source_line#*printf \'}"
-    rendered="${rendered%\\n\'}"
-    runtime_rows+=("$rendered")
-  done < <(grep -E "^[[:space:]]+printf '  [0-9]+\\) " "$ATOSHELL_REPO/atoshell.sh")
-  while IFS= read -r rendered; do
-    readme_rows+=("$rendered")
-  done < <(grep -E '^  [0-9]+\) ' "$ATOSHELL_REPO/README.md")
-
-  [ "${#runtime_rows[@]}" -eq 14 ]
-  [ "${#readme_rows[@]}" -eq 14 ]
-  for (( i=0; i<${#runtime_rows[@]}; i++ )); do
-    before="${runtime_rows[$i]%%—*}"
+@test "atoshell menu and help share the complete measured command grid" {
+  load_atoshell_helpers
+  local names=(init add show edit delete list move take comment search update uninstall install version)
+  local before i
+  run _print_menu_rows
+  [ "$status" -eq 0 ]
+  [ "${#lines[@]}" -eq 14 ]
+  for i in "${!names[@]}"; do
+    before="${lines[$i]%%—*}"
     [ "${#before}" -eq 17 ]
-    [ "${runtime_rows[$i]}" = "${readme_rows[$i]}" ]
+    [[ "$before" == "  $i) ${names[$i]} "* ]]
+    [[ "${lines[$i]}" == *"— "?* ]]
   done
 }
 @test "atoshell --help: exit code 0" {
@@ -94,7 +86,6 @@ load '../helpers/setup'
   [[ "$output" == *"Usage"* ]]
 }
 
-# ── 2. Unknown command ────────────────────────────────────────────────────────
 @test "atoshell unknown command: exits non-zero" {
   run atoshell foobar_unknown
   [ "$status" -ne 0 ]
@@ -104,7 +95,6 @@ load '../helpers/setup'
   [[ "$output" == *"foobar_unknown"* ]] || [[ "$output" == *"Unknown"* ]]
 }
 
-# ── 3. No-arg non-interactive mode ────────────────────────────────────────────
 @test "atoshell (no args, no TTY): exits non-zero" {
   run atoshell
   [ "$status" -ne 0 ]
@@ -114,7 +104,6 @@ load '../helpers/setup'
   [[ "$output" == *"command"* ]] || [[ "$output" == *"non-interactive"* ]]
 }
 
-# ── 4. --quiet / -q global flag ───────────────────────────────────────────────
 @test "atoshell move (no --quiet): output contains [OK]" {
   run atoshell move 1 "In Progress"
   [ "$status" -eq 0 ]
@@ -136,7 +125,6 @@ load '../helpers/setup'
   [[ "$output" != *"[OK]"* ]]
 }
 
-# ── 5. add aliases ────────────────────────────────────────────────────────────
 @test "atoshell tasu: routes to add" {
   run atoshell tasu "Tasu ticket" --body "desc"
   [ "$status" -eq 0 ]
@@ -162,7 +150,6 @@ load '../helpers/setup'
   [ "$count" -eq 1 ]
 }
 
-# ── 6. delete aliases ─────────────────────────────────────────────────────────
 @test "atoshell kesu: routes to delete" {
   run atoshell kesu 1 --yes
   [ "$status" -eq 0 ]
@@ -176,7 +163,6 @@ load '../helpers/setup'
   [ "$count" -eq 0 ]
 }
 
-# ── 7. comment aliases ────────────────────────────────────────────────────────
 @test "atoshell kaku: routes to comment" {
   run atoshell kaku 1 "Kaku comment"
   [ "$status" -eq 0 ]
@@ -194,4 +180,23 @@ load '../helpers/setup'
   [ "$status" -eq 0 ]
   count=$(jq '.tickets[] | select(.id==1) | .comments | length' .atoshell/queue.json)
   [ "$count" -ge 1 ]
+}
+
+@test "help files: every command works outside a project, including board views" {
+  cd "$BATS_TEST_TMPDIR"
+  for name in init add show edit delete list move take comment search update uninstall install; do
+    run_split atoshell "$name" --help
+    [ "$status" -eq 0 ]
+    [ ! -s stderr ]
+    cmp stdout "$ATOSHELL_REPO/funcs/help/$name.txt"
+    grep -Fq 'Usage:' stdout
+  done
+  run_split atoshell show board -h
+  [ "$status" -eq 0 ]
+  cmp stdout "$ATOSHELL_REPO/funcs/help/show.txt"
+  for flag in --done --all --full --details; do grep -Fq -- "$flag" stdout; done
+  run_split atoshell --help
+  [ "$status" -eq 0 ]
+  cmp stdout "$ATOSHELL_REPO/funcs/help/atoshell.txt"
+  [ ! -e .atoshell ]
 }

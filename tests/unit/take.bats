@@ -10,7 +10,6 @@
 
 load '../helpers/setup'
 
-# ── 1. Basic take by ID ───────────────────────────────────────────────────────
 @test "take: exits 0 on clean take" {
   run atoshell take 1
   [ "$status" -eq 0 ]
@@ -51,7 +50,6 @@ load '../helpers/setup'
   [ "$count" -eq 1 ]
 }
 
-# ── 2. Take next ──────────────────────────────────────────────────────────────
 @test "take next: exits 0 when ready ticket available" {
   run atoshell take next
   [ "$status" -eq 0 ]
@@ -69,7 +67,6 @@ load '../helpers/setup'
   [ "$status_val" = "In Progress" ]
 }
 @test "take next: exits non-zero when no ready tickets" {
-  # Move both ready tickets to In Progress so no Ready tickets remain
   jq '(.tickets[] | select(.id == 1)).status = "In Progress"' \
     .atoshell/queue.json > "$BATS_TEST_TMPDIR/q.json" && mv "$BATS_TEST_TMPDIR/q.json" .atoshell/queue.json
   jq '(.tickets[] | select(.id == 3)).status = "In Progress"' \
@@ -78,7 +75,6 @@ load '../helpers/setup'
   [ "$status" -ne 0 ]
 }
 
-# ── 3. Status warnings ────────────────────────────────────────────────────────
 @test "take: warns when already In Progress" {
   run atoshell take 2
   [ "$status" -eq 0 ]
@@ -143,7 +139,6 @@ load '../helpers/setup'
   [[ "$output" != *"assigned to"* ]]
 }
 
-# ── 4. Accountable warnings ───────────────────────────────────────────────────
 @test "take: warns when ticket is assigned to others (not agent)" {
   jq '(.tickets[] | select(.id == 1)).accountable = ["lyra"]' \
     .atoshell/queue.json > "$BATS_TEST_TMPDIR/q.json" && mv "$BATS_TEST_TMPDIR/q.json" .atoshell/queue.json
@@ -172,7 +167,6 @@ load '../helpers/setup'
   [[ "$output" != *"assigned to"* ]]
 }
 
-# ── 5. JSON output ────────────────────────────────────────────────────────────
 @test "take: --json exits 0" {
   run atoshell take 1 --json
   [ "$status" -eq 0 ]
@@ -216,7 +210,6 @@ load '../helpers/setup'
   [ "$taken_id" -eq 2 ]
 }
 
-# ── 5b. JSON assignment errors ────────────────────────────────────────────────
 @test "take: --json exits 1 when ticket assigned to others" {
   jq '(.tickets[] | select(.id == 1)).accountable = ["lyra"]' \
     .atoshell/queue.json > "$BATS_TEST_TMPDIR/q.json" && mv "$BATS_TEST_TMPDIR/q.json" .atoshell/queue.json
@@ -239,7 +232,6 @@ load '../helpers/setup'
   [ "$err" = "TICKET_ALSO_ASSIGNED" ]
 }
 
-# ── 5c. --as flag ────────────────────────────────────────────────────────────
 @test "take: --as assigns named agent instead of [agent]" {
   run atoshell take 1 --as agent-1
   [ "$status" -eq 0 ]
@@ -289,7 +281,6 @@ load '../helpers/setup'
   [[ "$output" == *"--as must be a positive number or agent-N"* ]]
 }
 
-# ── 6. Error cases ────────────────────────────────────────────────────────────
 @test "take: no arguments defaults to next" {
   run atoshell take
   [ "$status" -eq 0 ]
@@ -313,7 +304,6 @@ load '../helpers/setup'
   [[ "$output" == *"Error:"* ]]
 }
 
-# ── 7. Aliases ────────────────────────────────────────────────────────────────
 @test "take alias: toru exits 0" {
   run atoshell toru 1
   [ "$status" -eq 0 ]
@@ -327,7 +317,6 @@ load '../helpers/setup'
   [ "$status" -eq 0 ]
 }
 
-# ── 8. take next filter flags ─────────────────────────────────────────────────
 @test "take next --type: takes ticket matching type, skips non-matching" {
   printf '{"tickets":[
     {"id":1,"title":"Bug ticket","status":"Ready","priority":"P1","size":"S","type":"Bug","disciplines":[],"dependencies":[],"comments":[]},
@@ -420,7 +409,6 @@ load '../helpers/setup'
   [[ "$output" == *"Error:"* ]]
 }
 
-# ── 9. Structured errors (--json mode) ───────────────────────────────────────
 @test "take --json: ticket not found emits TICKET_NOT_FOUND error code" {
   run_split atoshell take 999 --json
   assert_json_error_split "TICKET_NOT_FOUND"
@@ -463,7 +451,6 @@ load '../helpers/setup'
   st=$(jq -r '.status' "$BATS_TEST_TMPDIR/stderr")
   [ -n "$st" ]
 }
-# ── --help flag ──────────────────────────────────────────────────────────────
 @test "take --help: exits 0" {
   run atoshell take --help
   [ "$status" -eq 0 ]

@@ -13,7 +13,6 @@
 # Fake git uses $BATS_TEST_TMPDIR/git_pull_done to simulate a hash change:
 #   FAKE_GIT_MODE=updated → rev-parse returns different hash after pull.
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 setup() {
   export TEST_PROJECT="$BATS_TEST_TMPDIR/myproject"
   mkdir -p "$TEST_PROJECT"
@@ -59,7 +58,6 @@ EOF
   export INSTALL_DIR="$HOME/atoshell"
   mkdir -p "$INSTALL_DIR"
 
-  # Fixture project for Phase 2 tests
   mkdir -p "$TEST_PROJECT/.atoshell"
   cp "$BATS_TEST_DIRNAME/../fixtures/queue.json"   "$TEST_PROJECT/.atoshell/queue.json"
   cp "$BATS_TEST_DIRNAME/../fixtures/backlog.json" "$TEST_PROJECT/.atoshell/backlog.json"
@@ -119,7 +117,6 @@ _copy_package_install() {
   printf '%s' "$pkg"
 }
 
-# ── 1. Phase 1 — git pull, up to date ─────────────────────────────────────────
 @test "update: Phase 1 git — exit 0 when up to date" {
   mkdir -p "$INSTALL_DIR/.git"
   run atoshell update
@@ -142,7 +139,6 @@ _copy_package_install() {
   grep -qxF -- "-C $INSTALL_DIR pull --ff-only" "$BATS_TEST_TMPDIR/git_calls.log"
 }
 
-# ── 2. Phase 1 — git pull, repo updated ───────────────────────────────────────
 @test "update: Phase 1 git — output contains 'CLI updated' when hash changes" {
   mkdir -p "$INSTALL_DIR/.git"
   run env FAKE_GIT_MODE=updated atoshell update
@@ -154,7 +150,6 @@ _copy_package_install() {
   [[ "$output" == *"abc1234"* ]]
 }
 
-# ── 3. Phase 1 — no .git, manual reinstall ────────────────────────────────────
 @test "update: Phase 1 manual reinstall — exit 0 when no .git" {
   run atoshell update
   [ "$status" -eq 0 ]
@@ -243,7 +238,6 @@ _copy_package_install() {
   [[ "$output" == *"Automatic CLI update is not available for this install"* ]]
 }
 
-# ── 5. Phase 2 — no project found ─────────────────────────────────────────────
 @test "update: Phase 2 no project — exit 0" {
   cd "$BATS_TEST_TMPDIR"
   run atoshell update
@@ -255,7 +249,6 @@ _copy_package_install() {
   [[ "$output" == *"[SKIP]"* ]]
 }
 
-# ── 6. Phase 2 — project found in cwd ─────────────────────────────────────────
 @test "update: Phase 2 project — exit 0" {
   run atoshell update
   [ "$status" -eq 0 ]
@@ -279,7 +272,6 @@ _copy_package_install() {
   [ "$count" -gt 0 ]
 }
 
-# ── 7. Phase 2 — --walk ───────────────────────────────────────────────────────
 @test "update: --walk finds project in parent directory" {
   mkdir -p "$TEST_PROJECT/subdir"
   cd "$TEST_PROJECT/subdir"
@@ -295,7 +287,6 @@ _copy_package_install() {
   [[ "$output" == *"[SKIP]"* ]]
 }
 
-# ── 8. Phase 2 — creates missing files ────────────────────────────────────────
 @test "update: Phase 2 recreates missing queue.json" {
   rm "$TEST_PROJECT/.atoshell/queue.json"
   run atoshell update
@@ -382,7 +373,6 @@ _copy_package_install() {
   grep -q '^#USERNAME=' "$TEST_PROJECT/.atoshell/config.env"
 }
 
-# ── 9. --help flag ────────────────────────────────────────────────────────────
 @test "update --help: exits 0" {
   run atoshell update --help
   [ "$status" -eq 0 ]
@@ -396,7 +386,6 @@ _copy_package_install() {
   [[ "$output" == *"--walk"* ]]
 }
 
-# ── 10. Command aliases ───────────────────────────────────────────────────────
 @test "update: noru alias works" {
   run atoshell noru
   [ "$status" -eq 0 ]

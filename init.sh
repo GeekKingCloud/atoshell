@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
 # init.sh — Initialise .atoshell/ in the current project
-#
-# Usage:
-#   atoshell init [options]
-#
-# Aliases: kido, boot
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
@@ -26,12 +20,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# ── Already initialised ───────────────────────────────────────────────────────
 if [[ -d "$project_root/.atoshell" ]]; then
   exec bash "$ATOSHELL_DIR/update.sh"
 fi
 
-# ── Init running ──────────────────────────────────────────────────────────────
 print_banner "atoshell — init"
 printf '  Project: %s\n\n' "$project_root"
 
@@ -51,7 +43,6 @@ printf '  [%s]  .atoshell/meta.json\n'    "$_meta"
 _with_state_lock _ensure_config "$CONFIG_FILE"
 printf '  [%s]  .atoshell/config.env\n' "$_cfg"
 
-# ── .gitignore ────────────────────────────────────────────────────────────────
 GITIGNORE="$project_root/.gitignore"
 _sync_gitignore "$GITIGNORE"
 printf '  [OK]  .gitignore\n'

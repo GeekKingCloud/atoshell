@@ -9,7 +9,6 @@
 
 load '../helpers/setup'
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 setup() {
   export ATOSHELL_REPO="$(cd "$BATS_TEST_DIRNAME/../../" && pwd)"
 
@@ -33,7 +32,6 @@ _copy_package_install() {
   printf '%s' "$pkg"
 }
 
-# ── 1. Wrapper removal ────────────────────────────────────────────────────────
 @test "uninstall --help: exits 0 without removing wrappers" {
   touch "$BIN_DIR/atoshell" "$BIN_DIR/ato" "$BIN_DIR/atoshell.cmd" "$BIN_DIR/ato.cmd"
   run atoshell uninstall --help
@@ -91,7 +89,6 @@ _make_launchers() {
   [ -f "$BIN_DIR/atoshell-preview" ]
 }
 
-# ── 2. Nothing found ──────────────────────────────────────────────────────────
 @test "uninstall: 'SKIPPED' shown for atoshell when absent" {
   run atoshell uninstall
   [ "$status" -eq 0 ]
@@ -103,7 +100,6 @@ _make_launchers() {
   [[ "$output" == *"SKIPPED"*"ato"* ]]
 }
 
-# ── 3. Output content ─────────────────────────────────────────────────────────
 @test "uninstall: output contains 'REMOVED' for atoshell" {
   _make_launchers "$BIN_DIR/atoshell"
   run atoshell uninstall
@@ -127,9 +123,7 @@ _make_launchers() {
   [[ "$output" == *".atoshell/"* ]]
 }
 
-# ── 4. INSTALL_DIR handling ───────────────────────────────────────────────────
 @test "uninstall: no prompt when INSTALL_DIR does not exist" {
-  # INSTALL_DIR was never created — the [[ -d ]] check is false, no prompt printed
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [[ "$output" != *"Remove install directory"* ]]
@@ -167,7 +161,6 @@ _make_launchers() {
   [ -f "$BIN_DIR/atoshell.cmd" ]
   [ -f "$BIN_DIR/ato.cmd" ]
 }
-# ── 5. Command aliases ────────────────────────────────────────────────────────
 @test "uninstall: nuku alias works" {
   run atoshell nuku
   [ "$status" -eq 0 ]

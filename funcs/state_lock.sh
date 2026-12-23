@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # State lock helpers for atoshell.
 
-# ── Lock path and metadata ───────────────────────────────────────────────────
 _state_lock_dir() {
   printf '%s/.lock' "$ATO_DIR"
 }
@@ -42,7 +41,6 @@ _state_lock_print_error() {
   printf 'Remove the lock only if no atoshell process is running.\n' >&2
 }
 
-# ── Lock owner detection ─────────────────────────────────────────────────────
 _state_lock_owner_alive() {
   local pid="${1:-}"
 
@@ -75,7 +73,6 @@ _state_lock_owner_matches() {
   [[ "$args" == *"$command_name"* ]]
 }
 
-# ── Stale lock recovery ──────────────────────────────────────────────────────
 _state_lock_reap_stale() {
   local lock_dir meta
   local created now pid
@@ -111,7 +108,6 @@ _state_lock_reap_stale() {
   rm -rf "$lock_dir"
 }
 
-# ── Lock lifecycle ───────────────────────────────────────────────────────────
 # Claim the lock by creating its metadata exclusively. noclobber makes Bash open
 # the file with O_EXCL, so exactly one caller wins. mkdir's exit status alone is
 # not a safe claim: uutils coreutils mkdir before 0.11 (Ubuntu 26.04) can exit 0

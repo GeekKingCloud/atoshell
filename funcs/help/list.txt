@@ -1,0 +1,28 @@
+list.sh — List tickets with optional filters
+
+Usage:
+  atoshell list [scope] [options]
+
+Aliases: rekki, draw
+
+Scopes (default: active queue):
+  Active:  queue
+  Columns: backlog (bl, 1) | ready (rd, 2) | in-progress (ip, 3) | done (4)
+  Other:   blockers (deps)
+
+Options (Filters):
+  --type|--kind|-t <Bug|Feature|Task|0-2>  Comma-separated type
+  --priority|-p <P0|P1|...|0-3>            Comma-separated priority
+  --size|-s <XS|S|M|L|XL|0-4>              Comma-separated size
+  --status|-S <status>                     Status
+  --disciplines|--discipline|--dis|-d <n>  Comma-separated fixed discipline tags
+  --accountable|--assign|-a <user>         Filter by accountable ("me" = current user, "agent" = [agent])
+  --mine|--me|-M                           Filter for current user's tickets
+  --agent|-A                               Filter for tickets assigned to "agent"
+Options (Output):
+  --json|-j                                Output as JSON array/object (agent-friendly)
+  --help|-h                                Show 'list' usage help and exit
+
+Valid disciplines (fixed): Frontend, Backend, Database, Cloud, DevOps, Architecture, Automation, QA, Research, Core
+Discipline aliases: fe=Frontend, be=Backend
+Disciplines match tickets to relevant capability areas.

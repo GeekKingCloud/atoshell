@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
 # update.sh — Pull the latest atoshell CLI and sync project files and config
-#
-# Usage:
-#   atoshell update [options]
-#
-# Aliases: noru, patch
-#
-# Options:
-#   --walk     Search parent directories for a project to update (default: current dir only)
-#   --help|-h  Show 'update' usage help and exit
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 SCRIPT_SOURCE="${BASH_SOURCE[0]-}"
@@ -33,7 +23,6 @@ _is_package_install() {
   [[ -f "$ATOSHELL_DIR/package.json" && ! -d "$ATOSHELL_DIR/.git" ]]
 }
 
-# ── Parse flags ───────────────────────────────────────────────────────────────
 walk=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -53,7 +42,6 @@ done
 
 print_banner "atoshell — update"
 
-# ── Phase 1: CLI self-update ──────────────────────────────────────────────────
 printf '  Phase 1: CLI update\n\n'
 
 if _is_package_install; then
@@ -88,10 +76,8 @@ else
   printf '           curl -fsSL %s | "$(brew --prefix)/bin/bash"\n\n' "$INSTALLER_URL" >&2
 fi
 
-# ── Phase 2: Project setup ────────────────────────────────────────────────────
 printf '  Phase 2: Project setup\n\n'
 
-# Find project root — current dir only by default; walk upward if --walk was passed
 project_root=$(_resolve_project "$walk" 2>/dev/null) || true
 
 if [[ -z "$project_root" ]]; then
@@ -104,14 +90,12 @@ printf '  Project: %s\n\n' "$project_root"
 
 _load_config "$project_root"
 
-# Ensure all data files exist (creates any missing ones)
 _with_state_lock _ensure_files
 _status_ok '.atoshell/backlog.json'
 _status_ok '.atoshell/queue.json'
 _status_ok '.atoshell/done.json'
 _status_ok '.atoshell/meta.json'
 
-# Ensure all config vars exist (prompts for new empties)
 _with_state_lock _ensure_config "$CONFIG_FILE"
 
 _sync_gitignore "$project_root/.gitignore"

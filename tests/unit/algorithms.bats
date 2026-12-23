@@ -3,7 +3,6 @@
 
 load '../helpers/setup'
 
-# Additional setup for algorithm tests
 setup() {
   export TEST_PROJECT="$BATS_TEST_TMPDIR/myproject"
   mkdir -p "$TEST_PROJECT"
@@ -24,7 +23,6 @@ setup() {
     'USERNAME="testuser"' \
     > "$TEST_PROJECT/.atoshell/config.env"
 
-  # Source the helper and algorithm functions
   # shellcheck source=/dev/null
   source "$ATOSHELL_REPO/funcs/helpers.sh"
   source "$ATOSHELL_REPO/funcs/algorithms.sh"
@@ -33,9 +31,7 @@ setup() {
   cd "$TEST_PROJECT"
 }
 
-# Test fixtures for complex dependency scenarios
 setup_ranking_fixtures() {
-  # Clear and setup queue with test data
   cat > "$QUEUE_FILE" <<'EOF'
 {
   "tickets": [
@@ -147,7 +143,6 @@ setup_ranking_fixtures() {
 }
 EOF
 
-  # Setup done.json with In Progress tickets for dependency context
   cat > "$DONE_FILE" <<'EOF'
   {
   "tickets": [
@@ -182,10 +177,7 @@ EOF
 EOF
 }
 
-# ── _check_cyclic_deps tests ─────────────────────────────────────────────────
-
 @test "algorithms: _check_cyclic_deps detects no cycle in linear chain" {
-  # Setup: 1→2→3 (all Ready)
   cat > "$QUEUE_FILE" <<'EOF'
 {
   "tickets": [
@@ -251,12 +243,9 @@ EOF
 }
 EOF
   
-  # Adding a dep that creates a cycle via override
   run _check_cyclic_deps 1 1
   [ "$status" -ne 0 ]
 }
-
-# ── _rank_ready_tickets: Priority Ordering Tests ────────────────────────────
 
 @test "rank: P1 S comes before P1 M (size tiebreaker)" {
   setup_ranking_fixtures
@@ -265,7 +254,6 @@ EOF
   topo_count=0
   _rank_ready_tickets
 
-  # Ticket 2 (P1/S) should sort before ticket 3 (P1/M) — same priority, smaller size wins
   pos_2=$(jq -r 'to_entries[] | select(.value.id == 2) | .key' <<< "$ranked_ready_json")
   pos_3=$(jq -r 'to_entries[] | select(.value.id == 3) | .key' <<< "$ranked_ready_json")
   [[ "$pos_2" -lt "$pos_3" ]]
@@ -278,7 +266,6 @@ EOF
   topo_count=0
   _rank_ready_tickets
   
-  # Find positions
   p1_m_pos=$(jq -r 'to_entries[] | select(.value.id == 3) | .key' <<< "$ranked_ready_json")
   p2_xs_pos=$(jq -r 'to_entries[] | select(.value.id == 4) | .key' <<< "$ranked_ready_json")
   
@@ -292,8 +279,6 @@ EOF
   topo_count=0
   _rank_ready_tickets
   
-  # Find both P1 M tickets (IDs 3 and 10/11)
-  # Ticket 10 is older (lower ID) than 11
   pos_10=$(jq -r 'to_entries[] | select(.value.id == 10) | .key' <<< "$ranked_ready_json")
   pos_11=$(jq -r 'to_entries[] | select(.value.id == 11) | .key' <<< "$ranked_ready_json")
   
@@ -313,8 +298,6 @@ EOF
   [[ "$first_priority" == "P0" ]]
 }
 
-# ── _rank_ready_tickets: Budget Promotion Tests ─────────────────────────────
-
 @test "rank: P1 promotes transitive deps within budget" {
   setup_ranking_fixtures
 
@@ -326,7 +309,6 @@ EOF
   topo_count=0
   _rank_ready_tickets
 
-  # Original priority of ticket 6 is unchanged in the JSON
   dep_priority=$(jq -r '.[] | select(.id == 6) | .priority' <<< "$ranked_ready_json")
   [[ "$dep_priority" == "P2" ]]
 
@@ -342,7 +324,6 @@ EOF
 @test "rank: P1 promotion costs calculated from size ranks" {
   setup_ranking_fixtures
   
-  # Test cost calculation: size S=1, M=2, L=3, XL=4
   UNBLOCK_P1_BUDGET=3
   export UNBLOCK_P1_BUDGET
   
@@ -350,8 +331,6 @@ EOF
   topo_count=0
   _rank_ready_tickets
   
-  # With budget of 3, dependencies within budget should be promoted
-  # This test verifies the promotion logic runs
   [[ "$topo_count" -gt 0 ]]
   
   unset UNBLOCK_P1_BUDGET
@@ -376,7 +355,6 @@ EOF
   _rank_ready_tickets
   
   # Despite small budget, promotion should succeed because P0 dep costs 0
-  # Verify both tickets are in actionable section (topo_count >= 2)
   [[ "$topo_count" -ge 2 ]]
   
   unset UNBLOCK_P1_BUDGET
@@ -400,14 +378,11 @@ EOF
   topo_count=0
   _rank_ready_tickets
   
-  # Deps should NOT be promoted, so ticket 1 should be blocked
   block_reason=$(jq -r '.[] | select(.id == 1) | ._block_reason' <<< "$ranked_ready_json" | head -1)
   [[ "$block_reason" == "blocked" || "$block_reason" == "null" ]]
   
   unset UNBLOCK_P1_BUDGET
 }
-
-# ── _rank_ready_tickets: Dependency Tests ───────────────────────────────────
 
 @test "rank: ready-ready deps create topological ordering" {
   cat > "$QUEUE_FILE" <<'EOF'
@@ -423,7 +398,6 @@ EOF
   topo_count=0
   _rank_ready_tickets
   
-  # Ticket 2 must come before ticket 1 (dependency constraint)
   pos_1=$(jq -r 'to_entries[] | select(.value.id == 1) | .key' <<< "$ranked_ready_json")
   pos_2=$(jq -r 'to_entries[] | select(.value.id == 2) | .key' <<< "$ranked_ready_json")
   
@@ -470,7 +444,6 @@ EOF
 
   total_count=$(jq 'length' <<< "$ranked_ready_json")
   [[ "$total_count" -eq 3 ]]
-  # Ticket 1 is actionable; tickets 2-3 form a cycle → topo_count < total
   [[ "$topo_count" -lt "$total_count" ]]
   [[ "$topo_count" -gt 0 ]]
 }
@@ -490,7 +463,6 @@ EOF
   topo_count=0
   _rank_ready_tickets
   
-  # All three should be marked as cycle
   block_reason=$(jq -r '.[0]._block_reason' <<< "$ranked_ready_json")
   [[ "$block_reason" == "cycle" ]]
 }
@@ -525,11 +497,9 @@ EOF
   [[ "$total" -eq 5 ]]
   [[ "$topo_count" -gt 0 ]]
 
-  # External deps don't block — ticket 2's dep (8, in done.json) is satisfied
   blocked_count=$(jq '[.[] | select(._block_reason == "blocked")] | length' <<< "$ranked_ready_json")
   [[ "$blocked_count" -eq 0 ]]
 
-  # Tickets 3-4 form a cycle
   cyclic_count=$(jq '[.[] | select(._block_reason == "cycle")] | length' <<< "$ranked_ready_json")
   [[ "$cyclic_count" -gt 0 ]]
 }

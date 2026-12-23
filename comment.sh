@@ -1,20 +1,6 @@
 #!/usr/bin/env bash
 # comment.sh — Add, edit, or remove comments on a ticket
-#
-# Usage:
-#   atoshell comment <id> [text]
-#   atoshell comment <id> edit <comm_id> [text]
-#   atoshell comment <id> delete <comm_id>
-#
-# Aliases: kaku, mark, note
-#
-# Options:
-#   --as <agent-N|number>  Attribute a new comment to a numbered agent in non-interactive mode
-# Options (Output):
-#   --json|-j              Output changed ticket as JSON
-#   --help|-h              Show 'comment' usage help and exit
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
@@ -22,7 +8,6 @@ json=false
 _cli_json_requested "$@" && json=true
 _setup
 
-# ── Parse args ────────────────────────────────────────────────────────────────
 action="add"
 as=""
 id="" text="" comment_id=""
@@ -59,7 +44,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# ── Resolve ticket ────────────────────────────────────────────────────────────
 [[ -z "$id" ]] && _cli_error "$json" "MISSING_ARGUMENT" "missing ticket ID. Usage: atoshell comment <id> [text]." "argument" "id"
 [[ ! "$id" =~ ^[0-9]+$ ]] && _cli_error "$json" "INVALID_TICKET_ID" "ticket ID must be a number." "got" "$id"
 if [[ "$action" == "delete" || "$action" == "update" ]]; then
@@ -72,7 +56,6 @@ fi
 
 src_file=$(_find_ticket_file "$id" 2>/dev/null) || _cli_error "$json" "TICKET_NOT_FOUND" "ticket #$id not found." "id" "$id"
 
-# ── Delete ────────────────────────────────────────────────────────────────────
 if [[ "$action" == "delete" ]]; then
   idx=$(( comment_id - 1 ))
   cmt_count=$(jq --arg id "$id" '.tickets[] | select(.id | tostring == $id) | .comments | length' "$src_file")
@@ -88,7 +71,6 @@ if [[ "$action" == "delete" ]]; then
     _cli_error "$json" "COMMENT_NOT_FOUND" "comment #$comment_id does not exist on ticket #$id." "id" "$id" "comment" "$comment_id"
   fi
 
-  # Remove by index - rebuild the array excluding the target entry
   _state_transaction_begin
   jq_inplace "$src_file" \
     --arg     id  "$id" \
@@ -106,7 +88,6 @@ if [[ "$action" == "delete" ]]; then
   exit 0
 fi
 
-# ── Change ────────────────────────────────────────────────────────────────────
 if [[ "$action" == "update" ]]; then
   idx=$(( comment_id - 1 ))
   cmt_count=$(jq --arg id "$id" '.tickets[] | select(.id | tostring == $id) | .comments | length' "$src_file")
@@ -115,7 +96,6 @@ if [[ "$action" == "update" ]]; then
     _cli_error "$json" "COMMENT_NOT_FOUND" "comment #$comment_id does not exist on ticket #$id." "id" "$id" "comment" "$comment_id"
   fi
 
-  # Text prompt if not set inline
   if [[ -z "$text" ]]; then
     $json && _cli_error "$json" "MISSING_ARGUMENT" "comment text is required in JSON mode." "argument" "text"
     existing=$(_jq_text --arg id "$id" --argjson idx "$idx" \
@@ -150,7 +130,6 @@ if [[ "$action" == "update" ]]; then
   exit 0
 fi
 
-# ── Add ───────────────────────────────────────────────────────────────────────
 if [[ -z "$text" ]]; then
   $json && _cli_error "$json" "MISSING_ARGUMENT" "comment text is required in JSON mode." "argument" "text"
   printf '\n'

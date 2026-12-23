@@ -10,7 +10,6 @@
 # Dependency-guard tests use env -i + a tools_dir containing symlinks to only the
 # tools that should be visible, so command -v genuinely fails for the missing tool.
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 setup() {
   export TEST_PROJECT="$BATS_TEST_TMPDIR/myproject"
   mkdir -p "$TEST_PROJECT"
@@ -24,7 +23,6 @@ setup() {
     > "$BATS_TEST_TMPDIR/bin/atoshell"
   chmod +x "$BATS_TEST_TMPDIR/bin/atoshell"
 
-  # Fake git: clone creates .git + stub atoshell.sh; everything else exits 0.
   mkdir -p "$BATS_TEST_TMPDIR/git_bin"
   cat > "$BATS_TEST_TMPDIR/git_bin/git" <<'EOF'
 #!/usr/bin/env bash
@@ -83,7 +81,6 @@ EOF
   [[ "$output" != *$'\a'* ]]
 }
 
-# Build a minimal PATH for dependency-guard tests (env -i style).
 # Tools are symlinked from their real system locations when possible, with a
 # copy fallback for environments where symlink creation is unavailable.
 # git is always our fake (to avoid network); pass skip=git|jq to omit a tool.
@@ -133,7 +130,6 @@ _copy_package_install() {
   printf '%s' "$pkg"
 }
 
-# ── 1. Fresh install ──────────────────────────────────────────────────────────
 @test "install: exit code 0 on fresh install" {
   run atoshell install
   [ "$status" -eq 0 ]
@@ -200,7 +196,6 @@ _copy_package_install() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"ato init"* ]]
 }
-# ── 2. Update (already installed) ─────────────────────────────────────────────
 @test "install: exit code 0 when updating existing install" {
   mkdir -p "$INSTALL_DIR/.git"
   touch "$INSTALL_DIR/atoshell.sh"
@@ -222,17 +217,12 @@ _copy_package_install() {
   grep -qxF -- "-C $INSTALL_DIR pull --ff-only" "$BATS_TEST_TMPDIR/git_calls.log"
 }
 
-# ── 3. PATH advisory ──────────────────────────────────────────────────────────
 @test "install: no PATH advisory when atoshell already in PATH" {
-  # Our setup puts the atoshell wrapper in PATH, so command -v atoshell succeeds
   run atoshell install
   [ "$status" -eq 0 ]
   [[ "$output" != *"not in your PATH"* ]]
 }
 @test "install: shows PATH advisory when BIN_DIR not in PATH" {
-  # env -i with a controlled PATH: fake git + system utilities, but no atoshell.
-  # BIN_DIR is under the temp HOME and not in this PATH, so
-  # command -v atoshell fails inside install.sh → advisory is printed.
   local tdir; tdir="$(_tools_dir)"
   run env -i \
     HOME="$HOME" \
@@ -243,7 +233,6 @@ _copy_package_install() {
   [[ "$output" == *"not in your PATH"* ]]
 }
 
-# ── 4. Dependency guards ──────────────────────────────────────────────────────
 @test "install: missing git exits 1" {
   local tdir; tdir="$(_tools_dir git)"
   local bash_path; bash_path="$(_real_bash)"
@@ -330,7 +319,6 @@ EOF
   [ ! -e "$BIN_DIR/atoshell" ]
 }
 
-# ── 5. Existing directories and wrapper overwrite ─────────────────────────────
 @test "install: non-empty non-git install directory exits non-zero" {
   mkdir -p "$INSTALL_DIR"
   printf 'sentinel\n' > "$INSTALL_DIR/existing.txt"

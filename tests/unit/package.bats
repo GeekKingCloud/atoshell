@@ -78,6 +78,8 @@ _node_bash_path() {
     and ($paths | index("bin/atoshell"))
     and ($paths | index("bin/ato"))
     and ($paths | index("funcs/helpers.sh"))
+    and ($paths | index("funcs/help/show.txt"))
+    and ($paths | index("funcs/help/atoshell.txt"))
     and ($paths | index(".atoshell.example/config.env"))
     and ($paths | index(".assets/logo-with-background.svg"))
     and all($paths[]; startswith("tests/") | not)

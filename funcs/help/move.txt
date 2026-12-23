@@ -1,0 +1,17 @@
+move.sh — Move ticket(s) to a new status (by name or column 1-4)
+
+Usage:
+  atoshell move <id[,id,...]> <status|column_number>
+
+Aliases: ido, shift
+
+Examples:
+  atoshell move 8 ready
+  atoshell move 3,7 in progress
+  atoshell move 8 3
+
+Options:
+  --as <agent-N|number>  Attribute updated_by to a numbered agent in non-interactive mode
+Options (Output):
+  --json|-j              Output moved tickets as a JSON array
+  --help|-h              Show 'move' usage help and exit

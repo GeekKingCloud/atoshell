@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Config and timestamp helpers for atoshell.
 
-# ── Load project config ──────────────────────────────────────────────────────
 _load_config() {
   local project_root="$1"
   local _helpers_dir
@@ -13,7 +12,6 @@ _load_config() {
   META_FILE="$ATO_DIR/meta.json"
   CONFIG_FILE="$ATO_DIR/config.env"
 
-  # Source canonical project-config defaults first, then let config.env override them.
   _helpers_dir="$(_source_dir "${BASH_SOURCE[0]-}")"
   # shellcheck source=funcs/config_vars.sh
   source "$_helpers_dir/config_vars.sh"
@@ -29,7 +27,6 @@ _load_config() {
       _cli_error "${json:-false}" INVALID_CONFIG "$key must be blank or a whole number." key "$key"
   done
 
-  # Resolve author from project config only. Missing USERNAME stays visible.
   if [[ -z "${USERNAME:-}" ]]; then
     USERNAME="undefined"
   fi
@@ -80,11 +77,6 @@ _load_config_file() {
   done < "$file"
 }
 
-# ── Config defaults and template ─────────────────────────────────────────────
-
-# Canonical list of every known project config var with its default value.
-# funcs/config_vars.sh is the single source of truth for config-backed values.
-# USERNAME is left blank in generated config; runtime falls back to "undefined".
 _config_defaults() {
   local _helpers_dir
 
@@ -163,7 +155,6 @@ _config_template() {
   printf 'UNBLOCK_P1_BUDGET="%s"  # e.g. 1×L, 3×S, or 1×S + 1×M\n' "$UNBLOCK_P1_BUDGET"
 }
 
-# ── Config value parser ──────────────────────────────────────────────────────
 _config_trim_into() {
   local __var_name="$1"
   local value="$2"
@@ -291,7 +282,6 @@ _set_config_value_in_file() {
   mv "$tmp" "$file"
 }
 
-# ── Timestamp formatting ─────────────────────────────────────────────────────
 _timestamp_format_date_tz() {
   local timezone="$1"
   local stamp
@@ -349,11 +339,6 @@ _timestamp() {
   _timestamp_format_date_tz "$timezone"
 }
 
-# ── Config file sync ─────────────────────────────────────────────────────────
-# Idempotent config file setup — mirrors _ensure_files for config.env.
-# Creates the file from a packaged template or generated fallback if missing/empty,
-# then rewrites existing files through the canonical template while preserving
-# supported project values.
 _ensure_config() {
   local file="$1"
   local tmpl used_template=false
@@ -371,7 +356,6 @@ _ensure_config() {
       return
     fi
 
-    # Template used — patch in any vars _config_defaults knows about that the template lacks.
     _sync_config_vars "$file"
     _outf '  [CREATED]  .atoshell/config.env\n'
     return

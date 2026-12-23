@@ -9,7 +9,6 @@
 
 load '../helpers/setup'
 
-# ── 1. Basic title matching ───────────────────────────────────────────────────
 @test "search: exit code 0 on a match" {
   run atoshell search "Fix login bug"
   [ "$status" -eq 0 ]
@@ -40,7 +39,6 @@ load '../helpers/setup'
   [[ "$output" == *"P1"* ]]
 }
 
-# ── 2. Description and comment matching ───────────────────────────────────────
 @test "search: matches ticket by description content" {
   run atoshell search "special characters"
   [ "$status" -eq 0 ]
@@ -151,7 +149,6 @@ load '../helpers/setup'
   [[ "$output" != *"?"*"Missing search defaults"* ]]
 }
 
-# ── 3. Cross-file matching ────────────────────────────────────────────────────
 @test "search: finds ticket in backlog.json" {
   run atoshell search "Migrate to Postgres"
   [ "$status" -eq 0 ]
@@ -180,7 +177,6 @@ load '../helpers/setup'
   [[ "$output" == *"Done match"* ]]
 }
 
-# ── 4. No results ─────────────────────────────────────────────────────────────
 @test "search: exit code 0 when no results" {
   run atoshell search "xyzzy_no_such_thing"
   [ "$status" -eq 0 ]
@@ -196,11 +192,9 @@ load '../helpers/setup'
   [[ "$output" != *"#"* ]]
 }
 
-# ── 5. Multiple matches ───────────────────────────────────────────────────────
 @test "search: returns multiple tickets when query matches several" {
   run atoshell search "login"
   [ "$status" -eq 0 ]
-  # queue.json has at least one match; output should include the ticket
   [[ "$output" == *"Fix login bug"* ]]
 }
 @test "search: does not include unmatched tickets" {
@@ -209,7 +203,6 @@ load '../helpers/setup'
   [[ "$output" != *"Add dark mode"* ]]
 }
 
-# ── 6. --json output ──────────────────────────────────────────────────────────
 @test "search --json: exit code 0" {
   run atoshell search "Fix login" --json
   [ "$status" -eq 0 ]
@@ -243,7 +236,6 @@ load '../helpers/setup'
   echo "$output" | jq -e '. | type == "array"' > /dev/null
 }
 
-# ── 7. Error cases ────────────────────────────────────────────────────────────
 @test "search: no query exits non-zero" {
   run atoshell search
   [ "$status" -ne 0 ]
@@ -253,7 +245,6 @@ load '../helpers/setup'
   [[ "$output" == *"Usage"* ]] || [[ "$output" == *"search"* ]]
 }
 
-# ── 8. Command aliases ────────────────────────────────────────────────────────
 @test "search: find alias works" {
   run atoshell find "Fix login bug"
   [ "$status" -eq 0 ]
@@ -270,7 +261,6 @@ load '../helpers/setup'
   [[ "$output" == *"Fix login bug"* ]]
 }
 
-# ── --help flag ──────────────────────────────────────────────────────────────
 @test "search --help: exits 0" {
   run atoshell search --help
   [ "$status" -eq 0 ]

@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # Project state file, ID, and ticket movement helpers for atoshell.
 
-# ── State file setup ─────────────────────────────────────────────────────────
 _ensure_files() {
   mkdir -p "$ATO_DIR"
 
-  # _ensure_files is the canonical list of files in an atoshell directory.
-  # .atoshell.example/ mirrors this structure with sample data; keep them in sync.
+  # .atoshell.example/ mirrors these files with sample data; keep them in sync.
   [[ -f "$BACKLOG_FILE" ]] || printf '{"tickets":[]}\n' > "$BACKLOG_FILE"
   [[ -f "$QUEUE_FILE" ]]   || printf '{"tickets":[]}\n' > "$QUEUE_FILE"
   [[ -f "$DONE_FILE" ]]    || printf '{"tickets":[]}\n' > "$DONE_FILE"
@@ -134,10 +132,7 @@ _move_ticket_json() {
   return "$status"
 }
 
-# ── ID and UUID helpers ──────────────────────────────────────────────────────
-
-# Claim the next ticket id from meta.json and increment the counter.
-# This is the only place new IDs should be allocated.
+# The only place new IDs are allocated.
 _next_id() {
   local id meta_file
 
@@ -148,8 +143,6 @@ _next_id() {
   printf '%s' "$id"
 }
 
-# Generate a UUID for ticket identity.
-# Prefer procfs when available, otherwise use a Bash-native v4-style fallback.
 _get_uuid() {
   local part1 part2 part3 part4_low part4_high part5a part5b part5c pid_low
 
@@ -172,7 +165,6 @@ _get_uuid() {
     "$part1" "$part2" "$part3" "$part4_high" "$part4_low" "$part5a" "$part5b" "$part5c"
 }
 
-# ── Gitignore helpers ────────────────────────────────────────────────────────
 _sync_gitignore() {
   local file="$1"
   local tmp tmp_next

@@ -22,7 +22,6 @@ _require_modern_bash() {
 
 _require_modern_bash
 
-# ── Helper modules ────────────────────────────────────────────────────────────
 source "$_ATOSHELL_HELPERS_DIR/path.sh"
 source "$_ATOSHELL_HELPERS_DIR/terminal.sh"
 source "$_ATOSHELL_HELPERS_DIR/config.sh"

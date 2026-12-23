@@ -1,34 +1,6 @@
 #!/usr/bin/env bash
 # list.sh — List tickets with optional filters
-#
-# Usage:
-#   atoshell list [scope] [options]
-#
-# Aliases: rekki, draw
-#
-# Scopes (default: active queue):
-#   Active:  queue
-#   Columns: backlog (bl, 1) | ready (rd, 2) | in-progress (ip, 3) | done (4)
-#   Other:   blockers (deps)
-#
-# Options (Filters):
-#   --type|--kind|-t <Bug|Feature|Task|0-2>  Comma-separated type
-#   --priority|-p <P0|P1|...|0-3>            Comma-separated priority
-#   --size|-s <XS|S|M|L|XL|0-4>              Comma-separated size
-#   --status|-S <status>                     Status
-#   --disciplines|--discipline|--dis|-d <n>  Comma-separated fixed discipline tags
-#   --accountable|--assign|-a <user>         Filter by accountable ("me" = current user, "agent" = [agent])
-#   --mine|--me|-M                           Filter for current user's tickets
-#   --agent|-A                               Filter for tickets assigned to "agent"
-# Options (Output):
-#   --json|-j                                Output as JSON array/object (agent-friendly)
-#   --help|-h                                Show 'list' usage help and exit
-#
-# Valid disciplines (fixed): Frontend, Backend, Database, Cloud, DevOps, Architecture, Automation, QA, Research, Core
-# Discipline aliases: fe=Frontend, be=Backend
-# Disciplines match tickets to relevant capability areas.
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
@@ -37,7 +9,6 @@ json=false
 _cli_json_requested "$@" && json=true
 _setup_readonly
 
-# ── Parse args ────────────────────────────────────────────────────────────────
 type="" priority="" size="" status="" disciplines="" acct=""
 scope="active"
 
@@ -112,7 +83,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# ── Validate scope ────────────────────────────────────────────────────────────
 if [[ -n "$scope" ]]; then
   case "$scope" in
     active|backlog|done|ready|in-progress|blockers) ;;
@@ -121,7 +91,6 @@ if [[ -n "$scope" ]]; then
   esac
 fi
 
-# ── Derive scope from status when --status is the primary filter ───────────────
 if [[ -n "$status" ]]; then
   case "${status,,}" in
     "${STATUS_BACKLOG,,}")      scope="backlog"     ;;
@@ -131,21 +100,17 @@ if [[ -n "$status" ]]; then
   esac
 fi
 
-# ── Blockers view ─────────────────────────────────────────────────────────────
 if [[ "$scope" == "blockers" ]]; then
   $json && { _blockers_json; exit 0; }
   _print_blockers
   exit 0
 fi
 
-# ── Ready-ticket ranking pipeline ─────────────────────────────────────────────
-# Populates ranked_ready_json and topo_count for queue/ready/in-progress scopes — see funcs/algorithms.sh
 ranked_ready_json='[]'
 topo_count=0
 
 [[ "$scope" == "active" || "$scope" == "ready" ]] && _rank_ready_tickets
 
-# ── Scope → file, label, status ───────────────────────────────────────────────
 case "$scope" in
   backlog)
     target_file="$BACKLOG_FILE" label="$STATUS_BACKLOG" ;;

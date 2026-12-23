@@ -3,7 +3,6 @@
 #
 # Sourced automatically by helpers.sh — do not source directly.
 
-# ── Banner ────────────────────────────────────────────────────────────────────
 print_banner() {
   [[ "$ATOSHELL_QUIET" == "1" ]] && return
   local title="$1"
@@ -14,12 +13,6 @@ print_banner() {
   printf '\n'
 }
 
-# ── Ticket display ────────────────────────────────────────────────────────────
-# _print_ticket <id> <src_file> [details=false] [blocked_by=[]] [blocking=[]]
-# Print a single ticket in human-readable form.
-# blocked_by: JSON array of {id,title,status} for unresolved dependencies.
-# blocking:   JSON array of {id,title,status} for tickets waiting on this one.
-# Respects ATOSHELL_QUIET. Uses $PRIORITY_2 and $SIZE_2 from _load_config.
 _print_ticket() {
   [[ "$ATOSHELL_QUIET" == "1" ]] && return
   local id="$1" src_file="$2" details="${3:-false}" blocked_by="${4:-[]}" blocking="${5:-[]}"
@@ -69,13 +62,6 @@ _print_ticket() {
   printf '\n'
 }
 
-# ── Board rendering ───────────────────────────────────────────────────────────
-# Render the kanban board.
-# Usage: _print_board [done] [all] [full_titles]
-#   done         — add a 4th "Done" column (suppresses the Done footer)
-#   all          — show all tickets per column (bypasses default limit of 5)
-#   full_titles  — wrap full ticket titles across multiple board lines
-# Reads config vars and file paths from caller scope via _load_config.
 _print_board() {
   local done="${1:-}" all="${2:-}" full_titles="${3:-false}"
   local col_w=22 col_limit=5
@@ -149,7 +135,6 @@ _print_board() {
     done
   }
 
-  # Collect all board data in one jq pass; rendering stays in Bash below.
   local bl=() rd=() ip=() dn=() done_count=0
   local _key _line
   while IFS=$'\t' read -r _key _line; do
@@ -180,7 +165,6 @@ _print_board() {
     end)
   ' "$BACKLOG_FILE" "$QUEUE_FILE" "$DONE_FILE" 2>/dev/null | _terminal_safe_text || true)
 
-  # Apply per-column limit unless --all
   _apply_limit() {
     local -n _ref="$1"
     local _total="${#_ref[@]}"
@@ -192,7 +176,6 @@ _print_board() {
   _apply_limit bl; _apply_limit rd; _apply_limit ip
   [[ "$done" == true ]] && _apply_limit dn
 
-  # Find the tallest column
   local max_rows=0 num_cols=3
   [[ "$done" == true ]] && num_cols=4
   for n in "${#bl[@]}" "${#rd[@]}" "${#ip[@]}"; do
@@ -260,16 +243,12 @@ _print_board() {
   fi
 }
 
-# ── Blocker rendering ─────────────────────────────────────────────────────────
-# Return all tickets that appear as dependencies, with what they're blocking.
-# Each entry includes a `cycle` boolean (Kahn's algorithm over the full graph).
 _blockers_json() {
   jq -rs --argjson pri_labels "$PRIORITY_LABELS_JSON" --arg s2 "$SIZE_2" '
     def priority_rank($value):
       ([range(0; ($pri_labels | length)) | select($pri_labels[.] == $value)][0]) // 2;
     [ .[].tickets[] ] as $all |
 
-    # Kahn'\''s: identify cyclic ticket IDs
     ($all | map({key: (.id | tostring), value: ((.dependencies // []) | map(tostring))}) | from_entries) as $adj |
     ($all | map(.id | tostring) | map({key: ., value: 0}) | from_entries) as $zero_deg |
     reduce $all[] as $t (
@@ -292,7 +271,6 @@ _blockers_json() {
     .processed as $proc |
     ($all | map(.id | tostring) | map(select(. as $id | $proc | any(. == $id) | not))) as $cyclic_ids |
 
-    # Build blocker entries
     [ $all[] | . as $t | (.dependencies // [])[] | {dep_id: (. | tostring), blocked: $t} ] |
     group_by(.dep_id) |
     map(
@@ -332,12 +310,6 @@ _print_blockers() {
   printf '\n'
 }
 
-# ── List rendering ────────────────────────────────────────────────────────────
-# _json_filtered and _print_filtered are called by list.sh.
-# They read filter state from the caller scope:
-#   $scope, $type, $priority, $size, $status, $disciplines, $acct
-#   $ranked_ready_json (populated by _rank_ready_tickets for queue scope)
-# Config constants (STATUS_*, PRIORITY_*, SIZE_*) come from setup helpers.
 _json_filtered() {
   local file="$1"
   [[ ! -f "$file" ]] && return
@@ -525,7 +497,6 @@ _print_filtered() {
     return "$jq_status"
   fi
 
-  # Non-active scopes: render count and rows from one filtered array.
   jq -r \
     --arg ft "$ft" --arg fp "$fp" --arg fsz "$fsz" --arg fs "$fs" --arg fd "$fd" --arg fa "$fa" \
     --arg sb "$STATUS_BACKLOG" --arg sy "$STATUS_READY" --arg sp "$STATUS_IN_PROGRESS" \

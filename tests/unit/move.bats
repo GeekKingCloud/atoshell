@@ -13,7 +13,6 @@
 
 load '../helpers/setup'
 
-# ── 1. Within-file moves (queue → queue) ──────────────────────────────────────
 @test "move: exit code 0" {
   run atoshell move 1 "In Progress"
   [ "$status" -eq 0 ]
@@ -44,7 +43,6 @@ load '../helpers/setup'
   [ -n "$at" ]
 }
 
-# ── 2. Cross-file moves ───────────────────────────────────────────────────────
 @test "move: queue → backlog removes ticket from queue" {
   run atoshell move 1 "Backlog"
   [ "$status" -eq 0 ]
@@ -160,7 +158,6 @@ load '../helpers/setup'
   [ "$count" -eq 1 ]
 }
 
-# ── 3. Column number syntax ───────────────────────────────────────────────────
 @test "move: column 1 maps to Backlog" {
   run atoshell move 1 1
   [ "$status" -eq 0 ]
@@ -186,7 +183,6 @@ load '../helpers/setup'
   [ "$count" -eq 1 ]
 }
 
-# ── 4. Multi-word status without quotes ───────────────────────────────────────
 @test "move: multi-word status 'in progress' without quotes" {
   run atoshell move 1 in progress
   [ "$status" -eq 0 ]
@@ -198,7 +194,6 @@ load '../helpers/setup'
   [ "$status" -ne 0 ]
 }
 
-# ── 5. Multi-ID (comma-separated) ─────────────────────────────────────────────
 @test "move: comma-separated IDs both updated" {
   run atoshell move 1,2 "Done"
   [ "$status" -eq 0 ]
@@ -268,7 +263,6 @@ load '../helpers/setup'
   [ "$c1_queue" -eq 1 ]
 }
 
-# ── 6. Output content ─────────────────────────────────────────────────────────
 @test "move: output contains [OK]" {
   run atoshell move 1 "In Progress"
   [ "$status" -eq 0 ]
@@ -285,7 +279,6 @@ load '../helpers/setup'
   [[ "$output" == *"In Progress"* ]]
 }
 
-# ── 7. Error cases ────────────────────────────────────────────────────────────
 @test "move: no arguments exits non-zero" {
   run atoshell move
   [ "$status" -ne 0 ]
@@ -303,7 +296,6 @@ load '../helpers/setup'
   [ "$status" -ne 0 ]
 }
 
-# ── 8. JSON output ───────────────────────────────────────────────────────────
 @test "move --json: outputs moved tickets as JSON array" {
   run atoshell move 1 "In Progress" --json
   [ "$status" -eq 0 ]
@@ -342,7 +334,6 @@ load '../helpers/setup'
   jq -e '[.tickets[].id] == [5]' .atoshell/done.json >/dev/null
 }
 
-# ── 9. Command aliases ────────────────────────────────────────────────────────
 @test "move: ido alias works" {
   run atoshell ido 1 "In Progress"
   [ "$status" -eq 0 ]
@@ -356,7 +347,6 @@ load '../helpers/setup'
   [ "$st" = "In Progress" ]
 }
 
-# ── --help flag ──────────────────────────────────────────────────────────────
 @test "move --help: exits 0" {
   run atoshell move --help
   [ "$status" -eq 0 ]

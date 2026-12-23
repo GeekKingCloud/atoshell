@@ -1,0 +1,28 @@
+add.sh — Create a new ticket
+
+Usage:
+  atoshell add [title] [options]
+
+Aliases: tasu, fab, new, open
+
+Options:
+  --multi|--stream                                Keep adding tickets until empty title
+  --simple                                        Title-only mode (skip all other prompts)
+  --import <file>                                 Import tickets from a JSON array file ("-" reads stdin)
+  --description|--desc|--body|-b <text>           Description
+  --type|--kind|-t <type|0-2>                     Ticket type (default: Task; 0=Bug 1=Feature 2=Task)
+  --priority|-p <priority|0-3>                    Priority (default: P2; 0=P0 1=P1 2=P2 3=P3)
+  --size|-s <size|0-4>                            Size (default: M; 0=XS 1=S 2=M 3=L 4=XL)
+  --status|-S <status>                            Status (default: Ready)
+  --disciplines|--discipline|--dis|-d <name>      Comma-separated fixed discipline tags
+  --accountable|--assign|-a <users>               Comma-separated accountable users ("me" = current user, "agent" = [agent])
+  --dependencies|--dependency|--depends|-D <ids>  Comma-separated dependency IDs
+  --as <agent-N|number>                           Attribute created_by to a numbered agent in non-interactive mode
+Options (Output):
+  --json|-j                                       Output created ticket(s) as JSON (agent-friendly)
+  --help|-h                                       Show 'add' usage help and exit
+
+Valid disciplines (fixed): Frontend, Backend, Database, Cloud, DevOps,
+  Architecture, Automation, QA, Research, Core
+Discipline aliases: fe=Frontend, be=Backend
+Use the narrowest accurate discipline set; do not tag speculatively.

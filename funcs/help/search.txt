@@ -1,0 +1,10 @@
+search.sh — Search ticket content across titles, descriptions, and comments
+
+Usage:
+  atoshell search <query> [options]
+
+Aliases: hiku, crawl, find
+
+Options (Output):
+  --json|-j  Output matching tickets as a JSON array (agent-friendly)
+  --help|-h  Show 'search' usage help and exit

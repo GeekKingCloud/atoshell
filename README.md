@@ -27,30 +27,9 @@ atoshell move 1 4                                         # mark done (column 4)
 atoshell edit 1 --priority p1                             # also works via edit
 ```
 
-Run `atoshell` with no arguments for an interactive menu:
-
-```
-+--------------------------------------------------+
-|            atoshell — Menu                       |
-+--------------------------------------------------+
-
-  0) init        — Initialise .atoshell/ in current directory
-  1) add         — Create a new ticket
-  2) show        — Show a ticket, next ready ticket, or kanban board
-  3) edit        — Edit ticket properties
-  4) delete      — Delete a ticket
-  5) list        — List tickets with optional filters
-  6) move        — Move ticket(s) to a new status (by name or column 1-4)
-  7) take        — Assign yourself to a ticket and move it to In Progress
-  8) comment     — Add, edit, or remove comments
-  9) search      — Search ticket content
-  10) update     — Update atoshell
-  11) uninstall  — Remove atoshell
-  12) install    — Install atoshell on this machine
-  13) version    — Print the atoshell version
-```
-
-Menu items start at 0 (init) rather than 1 for consistency with common CLI patterns.
+Run `atoshell` without arguments for the numbered interactive menu, or use
+`atoshell --help` for commands and aliases. `atoshell show board --help` explains
+how to include Done, lift column limits and wrap long titles.
 
 ## Install
 ```bash

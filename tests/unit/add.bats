@@ -11,7 +11,6 @@
 
 load '../helpers/setup'
 
-# ── 1. Basic silent-mode creation ─────────────────────────────────────────────
 @test "add: exit code 0 for basic creation" {
   run atoshell add "Basic ticket" --body "A description"
   [ "$status" -eq 0 ]
@@ -38,7 +37,6 @@ load '../helpers/setup'
   [ "$title" = "My multi word title" ]
 }
 
-# ── 2. Defaults ───────────────────────────────────────────────────────────────
 @test "add: type defaults to Task" {
   run atoshell add "Default type" --body "desc"
   [ "$status" -eq 0 ]
@@ -181,7 +179,6 @@ load '../helpers/setup'
   [[ "$output" == *"--as must be a positive number or agent-N"* ]]
 }
 
-# ── 3. Description aliases ────────────────────────────────────────────────────
 @test "add: --body stores description" {
   run atoshell add "Body flag" --body "body text"
   [ "$status" -eq 0 ]
@@ -210,7 +207,6 @@ load '../helpers/setup'
   [ "$desc" = "short desc text" ]
 }
 
-# ── 4. Priority ───────────────────────────────────────────────────────────────
 @test "add: --priority P0 stored correctly" {
   run atoshell add "P0 ticket" --body "desc" --priority P0
   [ "$status" -eq 0 ]
@@ -258,7 +254,6 @@ load '../helpers/setup'
   [ "$prio" = "P3" ]
 }
 
-# ── 5. Size ───────────────────────────────────────────────────────────────────
 @test "add: --size XS stored correctly" {
   run atoshell add "XS ticket" --body "desc" --size XS
   [ "$status" -eq 0 ]
@@ -313,7 +308,6 @@ load '../helpers/setup'
   [ "$sz" = "XL" ]
 }
 
-# ── 6. Status routing ─────────────────────────────────────────────────────────
 @test "add: --status Ready routes to queue.json" {
   run atoshell add "Ready ticket" --body "desc" --status "Ready"
   [ "$status" -eq 0 ]
@@ -354,7 +348,6 @@ load '../helpers/setup'
   [ "$count" -eq 1 ]
 }
 
-# ── 7. Disciplines ────────────────────────────────────────────────────────────
 @test "add: single discipline stored" {
   run atoshell add "One disc" --body "desc" --disciplines "Frontend"
   [ "$status" -eq 0 ]
@@ -439,7 +432,6 @@ load '../helpers/setup'
   [[ "$output" == *"empty value"* ]]
 }
 
-# ── 8. Accountable ────────────────────────────────────────────────────────────
 @test "add: single accountable stored" {
   run atoshell add "One accountable" --body "desc" --accountable "lyra"
   [ "$status" -eq 0 ]
@@ -517,7 +509,6 @@ load '../helpers/setup'
   [ "$has_user" = "true" ]
 }
 
-# ── 9. Dependencies ───────────────────────────────────────────────────────────
 @test "add: single dependency stored as JSON number" {
   run atoshell add "One dep" --body "desc" --dependencies "1"
   [ "$status" -eq 0 ]
@@ -596,7 +587,6 @@ load '../helpers/setup'
   [ "$status" -ne 0 ]
 }
 
-# ── 10. ID assignment ─────────────────────────────────────────────────────────
 @test "add: first new ticket gets ID 6" {
   run atoshell add "First ticket" --body "desc"
   [ "$status" -eq 0 ]
@@ -612,7 +602,6 @@ load '../helpers/setup'
   [ "$id" -eq 7 ]
 }
 
-# ── 11. UUID ──────────────────────────────────────────────────────────────────
 @test "add: created ticket has a non-null uuid field" {
   run atoshell add "UUID ticket" --body "desc"
   [ "$status" -eq 0 ]
@@ -627,7 +616,6 @@ load '../helpers/setup'
   [[ "$uuid" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
 }
 
-# ── 12. Output content ────────────────────────────────────────────────────────
 @test "add: output contains ticket ID #6" {
   run atoshell add "Output ticket" --body "desc"
   [ "$status" -eq 0 ]
@@ -690,9 +678,7 @@ load '../helpers/setup'
   [[ "$output" != *"Depends:"* ]]
 }
 
-# ── 13. TTY gate (interactive paths rejected without TTY) ─────────────────────
 @test "add: no args exits 1 with TTY error message" {
-  # Redirect stderr to stdout so bats captures the error message
   run bash -c 'atoshell add 2>&1'
   [ "$status" -eq 1 ]
   [[ "$output" == *"stdin is not a TTY"* ]]
@@ -731,7 +717,6 @@ JSON
   [[ "$output" != *$'\a'* ]]
 }
 
-# ── 14. Combinations ──────────────────────────────────────────────────────────
 @test "add: priority + size + status + description all together" {
   run atoshell add "Combo basic" --body "full desc" --priority P1 --size L --status "Backlog"
   [ "$status" -eq 0 ]
@@ -759,7 +744,6 @@ JSON
   [ "$dep_count" -eq 2 ]
 }
 
-# ── 15. --import ──────────────────────────────────────────────────────────
 _write_json() { printf '%s' "$1" > tickets.json; }
 _assert_validation_type() {
   local expected="$1"
@@ -977,7 +961,6 @@ _assert_validation_type() {
   [ "$by" = "[agent]" ]
 }
 
-# ── 15b. --import validation ───────────────────────────────────────────────
 @test "add --import: missing title fails validation" {
   _write_json '[{"description":"no title here"}]'
   run atoshell add --import tickets.json
@@ -1034,7 +1017,6 @@ _assert_validation_type() {
   _write_json '[{"description":"no title A"},{"description":"no title B"}]'
   run atoshell add --import tickets.json
   [ "$status" -ne 0 ]
-  # Error count message should mention 2
   [[ "$output" == *"2"* ]]
 }
 @test "add --import: non-numeric dependency string fails validation" {
@@ -1123,15 +1105,12 @@ _assert_validation_type() {
   [ "$status" -ne 0 ]
 }
 
-# ── 16. --import fixture file ─────────────────────────────────────────────
 @test "add --import: import_example fixture creates correct ticket count" {
   run atoshell add --import "$ATOSHELL_REPO/tests/fixtures/import_example.json"
   [ "$status" -eq 0 ]
   q=$(jq '.tickets | length' .atoshell/queue.json)
   b=$(jq '.tickets | length' .atoshell/backlog.json)
-  # fixture starts with 3 queue tickets; 2 more (Defaults + Bug) added = 5
   [ "$q" -eq 5 ]
-  # fixture starts with 1 backlog ticket; 1 more (Backlog task) added = 2
   [ "$b" -eq 2 ]
 }
 @test "add --import: import_example fixture stores field values correctly" {
@@ -1140,7 +1119,6 @@ _assert_validation_type() {
   tp=$(jq -r '.tickets[] | select(.title=="[fixture] Bug ticket") | .type' .atoshell/queue.json)
   [ "$tp" = "Bug" ]
 }
-# ── 17. --json output ────────────────────────────────────────────────────────
 @test "add --json: exits 0" {
   run atoshell add "JSON test ticket" --body "desc" --json
   [ "$status" -eq 0 ]
@@ -1239,7 +1217,6 @@ _assert_validation_type() {
   len=$(jq '.errors | length' "$BATS_TEST_TMPDIR/stderr")
   [ "$len" -ge 1 ]
 }
-# ── --help flag ──────────────────────────────────────────────────────────────
 @test "add --help: exits 0" {
   run atoshell add --help
   [ "$status" -eq 0 ]

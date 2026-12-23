@@ -9,7 +9,6 @@
 
 load '../helpers/setup'
 
-# ── 1. Default scope (queue) ──────────────────────────────────────────────────
 @test "list: exit code 0 with no args" {
   run atoshell list
   [ "$status" -eq 0 ]
@@ -80,7 +79,6 @@ load '../helpers/setup'
   [[ "$output" == *"Add dark mode"* ]]
 }
 
-# ── 2. Scope keywords ─────────────────────────────────────────────────────────
 @test "list backlog: shows backlog tickets" {
   run atoshell list backlog
   [ "$status" -eq 0 ]
@@ -178,7 +176,6 @@ load '../helpers/setup'
   done
 }
 
-# ── 3. --status filter ────────────────────────────────────────────────────────
 @test "list --status: shows matching ticket" {
   run atoshell list --status "In Progress"
   [ "$status" -eq 0 ]
@@ -201,7 +198,6 @@ load '../helpers/setup'
   [[ "$output" == *"Add dark mode"* ]]
 }
 
-# ── 4. --priority filter ──────────────────────────────────────────────────────
 @test "list --priority: shows matching P1 ticket" {
   run atoshell list --priority P1
   [ "$status" -eq 0 ]
@@ -230,7 +226,6 @@ load '../helpers/setup'
   [[ "$output" != *"Add dark mode"* ]]
 }
 
-# ── 5. --size filter ──────────────────────────────────────────────────────────
 @test "list --size: shows matching S ticket" {
   run atoshell list --size S
   [ "$status" -eq 0 ]
@@ -253,7 +248,6 @@ load '../helpers/setup'
   [[ "$output" != *"Add dark mode"* ]]
 }
 
-# ── 6. --type filter ──────────────────────────────────────────────────────────
 @test "list --type: shows only tickets of matching type" {
   printf '{"tickets":[
     {"id":1,"title":"Bug ticket","status":"Ready","priority":"P1","size":"S",
@@ -298,7 +292,6 @@ load '../helpers/setup'
   [[ "$output" != *$'\e'* ]]
 }
 
-# ── 7. --accountable filter ───────────────────────────────────────────────────
 @test "list --assign: shows only accountable tickets" {
   printf '{"tickets":[
     {"id":1,"title":"My ticket","status":"Ready","priority":"P1","size":"S",
@@ -312,7 +305,6 @@ load '../helpers/setup'
   [[ "$output" != *"Their ticket"* ]]
 }
 
-# ── 8. --json output ──────────────────────────────────────────────────────────
 @test "list --json: exit code 0" {
   run atoshell list --json
   [ "$status" -eq 0 ]
@@ -428,7 +420,6 @@ EOF
   echo "$output" | jq -e '. | type == "array"' > /dev/null
 }
 
-# ── 9. Empty results ──────────────────────────────────────────────────────────
 @test "list: exit code 0 when queue is empty" {
   printf '{"tickets":[]}\n' > .atoshell/queue.json
   run atoshell list
@@ -441,7 +432,6 @@ EOF
   [ "$count" -eq 0 ]
 }
 
-# ── 10. Short flag aliases ────────────────────────────────────────────────────
 @test "list -S: short flag filters by status" {
   run atoshell list -S "In Progress"
   [ "$status" -eq 0 ]
@@ -449,7 +439,6 @@ EOF
   [[ "$output" != *"Fix login bug"* ]]
 }
 
-# ── 11. Command aliases ───────────────────────────────────────────────────────
 @test "list: rekki alias works" {
   run atoshell rekki
   [ "$status" -eq 0 ]
@@ -461,7 +450,6 @@ EOF
   [[ "$output" == *"Fix login bug"* ]]
 }
 
-# ── 12. --mine / -M ───────────────────────────────────────────────────────────
 @test "list --mine: shows only current user's tickets" {
   printf '{"tickets":[
     {"id":1,"title":"My ticket","status":"Ready","priority":"P1","size":"S",
@@ -487,7 +475,6 @@ EOF
   [[ "$output" != *"Their ticket"* ]]
 }
 
-# ── 13. --agent / -A filter ───────────────────────────────────────────────────
 @test "list --agent: shows only agent-assigned tickets" {
   printf '{"tickets":[
     {"id":1,"title":"Agent task","status":"Ready","priority":"P1","size":"S",
@@ -527,7 +514,6 @@ EOF
   [ "$id" -eq 1 ]
 }
 
-# ── 14. Ready topo-sort in list output ────────────────────────────────────────
 @test "list: blocker appears before blocked ticket in Ready output" {
   printf '{
     "tickets": [
@@ -611,7 +597,6 @@ EOF
   [[ "$output" == *"Sparse ready"* ]]
 }
 
-# ── 15. Blockers scope ────────────────────────────────────────────────────────
 @test "list blockers: exit code 0 with no dependencies" {
   run atoshell list blockers
   [ "$status" -eq 0 ]
@@ -701,7 +686,6 @@ EOF
   [ "$cycle_count" -gt 0 ]
 }
 
-# ── --help flag ──────────────────────────────────────────────────────────────
 @test "list --help: exits 0" {
   run atoshell list --help
   [ "$status" -eq 0 ]

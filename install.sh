@@ -1,25 +1,6 @@
 #!/usr/bin/env bash
 # install.sh — atoshell installer
-#
-# Usage:
-#   atoshell install [options]
-#   bash install.sh [options]  # with Bash 4.3+
-#
-# Install from the canonical repository:
-#   Linux/Git Bash:
-#     curl -fsSL https://raw.githubusercontent.com/GeekKingCloud/atoshell/main/install.sh | bash
-#   macOS:
-#     brew install bash jq git
-#     curl -fsSL https://raw.githubusercontent.com/GeekKingCloud/atoshell/main/install.sh | "$(brew --prefix)/bin/bash"
-#
-# Or run directly after cloning:
-#   bash install.sh                         # Linux/Git Bash
-#   "$(brew --prefix)/bin/bash" install.sh  # macOS
-#
-# Options:
-#   --help|-h  Show install usage help and exit
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 REPO="https://github.com/GeekKingCloud/atoshell.git"
@@ -53,7 +34,7 @@ require_modern_bash() {
 require_modern_bash
 
 show_help() {
-  if [[ -z "$SCRIPT_DIR" ]]; then
+  if [[ -z "$SCRIPT_DIR" || ! -f "$SCRIPT_DIR/funcs/help/install.txt" ]]; then
     printf 'Usage:\n'
     printf '  curl -fsSL https://raw.githubusercontent.com/GeekKingCloud/atoshell/main/install.sh | bash\n'
     printf '  curl -fsSL https://raw.githubusercontent.com/GeekKingCloud/atoshell/main/install.sh | bash -s -- [options]\n\n'
@@ -61,7 +42,7 @@ show_help() {
     printf '  --help|-h  Show install usage help and exit\n'
     return 0
   fi
-  awk 'NR==1{next} /^# ── /{exit} /^#/{sub(/^# ?/,""); print; next} /^[^#]/{exit}' "$SCRIPT_SOURCE"
+  cat "$SCRIPT_DIR/funcs/help/install.txt"
 }
 # install.sh runs before the normal helper stack is installed, so keep this
 # bootstrap-local copy aligned with _terminal_safe_line.
@@ -144,7 +125,6 @@ if is_package_install; then
   exit 0
 fi
 
-# ── Dependencies ──────────────────────────────────────────────────────────────
 for _dep in bash git jq; do
   if ! command -v "$_dep" > /dev/null 2>&1; then
     printf 'Error: %s is required but not installed.\n' "$_dep" >&2
@@ -157,7 +137,6 @@ for _dep in bash git jq; do
   fi
 done
 
-# ── Install or update ─────────────────────────────────────────────────────────
 # Every launcher generation execs atoshell.sh; anything else on these names belongs to another tool.
 for _cmd in atoshell ato atoshell.cmd ato.cmd; do
   _path="$BIN_DIR/$_cmd"
@@ -180,7 +159,6 @@ else
   printf '\n  [OK] atoshell installed.\n'
 fi
 
-# ── Create bin wrappers ───────────────────────────────────────────────────────
 mkdir -p "$BIN_DIR"
 chmod +x "$INSTALL_DIR/atoshell.sh"
 for _cmd in atoshell ato; do
@@ -193,7 +171,6 @@ if [[ -f "$BIN_DIR/atoshell.cmd" || -f "$BIN_DIR/ato.cmd" ]]; then
   printf '  [OK] Installed → %s/{atoshell.cmd,ato.cmd}\n' "$BIN_DIR"
 fi
 
-# ── PATH test ─────────────────────────────────────────────────────────────────
 if ! command -v atoshell > /dev/null 2>&1; then
   printf '\n  Note: %s is not in your PATH.\n' "$BIN_DIR"
   printf '  Add it to your shell config:\n\n'

@@ -15,7 +15,6 @@
 
 load '../helpers/setup'
 
-# ── 1. Add — basic ────────────────────────────────────────────────────────────
 @test "comment add: exit code 0" {
   run atoshell comment 1 "hello world"
   [ "$status" -eq 0 ]
@@ -95,7 +94,6 @@ load '../helpers/setup'
   [ "$text" = "hello world foo" ]
 }
 
-# ── 2. Add — error paths ──────────────────────────────────────────────────────
 @test "comment add: no ticket ID exits 1" {
   run atoshell comment
   [ "$status" -eq 1 ]
@@ -118,9 +116,6 @@ load '../helpers/setup'
   [ ! -e .atoshell/.transaction ]
 }
 
-# ── 3. Delete — basic ─────────────────────────────────────────────────────────
-# Ticket #2 has 1 fixture comment: {author:"lyra", text:"Design spec attached"}
-
 @test "comment delete: exit code 0" {
   run atoshell comment 2 delete 1
   [ "$status" -eq 0 ]
@@ -134,9 +129,7 @@ load '../helpers/setup'
 }
 
 @test "comment delete: correct comment removed, other remains" {
-  # Add a second comment so ticket #2 has two total
   atoshell comment 2 "second comment"
-  # Delete comment #1 (the fixture lyra comment)
   run atoshell comment 2 delete 1
   [ "$status" -eq 0 ]
   count=$(jq '.tickets[] | select(.id==2) | .comments | length' .atoshell/queue.json)
@@ -145,7 +138,6 @@ load '../helpers/setup'
   [ "$text" = "second comment" ]
 }
 
-# ── 4. Delete — error paths ───────────────────────────────────────────────────
 @test "comment delete: comm_id out of range exits 1" {
   run atoshell comment 2 delete 99
   [ "$status" -eq 1 ]
@@ -162,7 +154,6 @@ load '../helpers/setup'
   [[ "$output" == *"comment number must be"* ]]
 }
 
-# ── 5. Update — basic ─────────────────────────────────────────────────────────
 @test "comment update: exit code 0" {
   atoshell comment 1 "original text"
   run atoshell comment 1 edit 1 "updated text"
@@ -186,7 +177,6 @@ load '../helpers/setup'
   [ "$updated_at" != "null" ]
 }
 
-# ── 6. Update — error paths ───────────────────────────────────────────────────
 @test "comment update: comm_id out of range exits 1" {
   run atoshell comment 1 edit 99 "new text"
   [ "$status" -eq 1 ]
@@ -206,7 +196,6 @@ load '../helpers/setup'
   [ ! -e .atoshell/.transaction ]
 }
 
-# ── 7. Output content ─────────────────────────────────────────────────────────
 @test "comment add: output contains ticket ID (#1)" {
   run atoshell comment 1 "output check"
   [ "$status" -eq 0 ]
@@ -243,7 +232,6 @@ load '../helpers/setup'
   [[ "$output" == *"updated"* ]]
 }
 
-# ── 8. JSON output ───────────────────────────────────────────────────────────
 @test "comment add --json: outputs changed ticket with new comment" {
   run atoshell comment 1 "json note" --json
   [ "$status" -eq 0 ]
@@ -280,7 +268,6 @@ load '../helpers/setup'
   assert_json_error_split "COMMENT_NOT_FOUND"
 }
 
-# ── --help flag ──────────────────────────────────────────────────────────────
 @test "comment --help: exits 0" {
   run atoshell comment --help
   [ "$status" -eq 0 ]

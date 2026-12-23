@@ -1,0 +1,16 @@
+show.sh — Show a ticket, the next ready ticket, or the kanban board
+
+Usage:
+  atoshell show <id> [options]
+  atoshell show next [options]
+  atoshell show board [options]
+
+Aliases: yomu, read
+
+Options (Output):
+  --details  Show created/edited timestamps for ticket and comments (id view)
+  --done     Include Done and show all tickets per column (board view)
+  --all      Include Done and show all tickets per column (board view)
+  --full|-f  Wrap board cells; continued lines are indented and end with "-"
+  --json|-j  Output a ticket or next ticket as JSON (not board view)
+  --help|-h  Show 'show' usage help and exit

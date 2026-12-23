@@ -9,10 +9,6 @@
 #   _rank_ready_tickets  Rank Ready tickets using Kahn's cycle detection,
 #                          BFS budget promotion, and priority topo-sort.
 
-# ── Cycle detection ───────────────────────────────────────────────────────────
-# _check_cyclic_deps <ticket_id> [dep_id...]
-# Returns 0 if no cycle, 1 if a cycle is detected in the dependency graph.
-# Loads all tickets from all three files to build the full graph.
 # If dep_ids are provided, they override the stored deps for ticket_id
 # (used when adding deps to a ticket that hasn't been saved yet).
 _check_cyclic_deps() {
@@ -20,7 +16,6 @@ _check_cyclic_deps() {
   shift
   local -a extra_deps=("$@")
 
-  # Build dep graph from all files
   local graph_json
   graph_json=$(jq -s '
     [.[].tickets[] | {id: (.id | tostring), deps: ((.dependencies // []) | map(tostring))}]
@@ -34,7 +29,6 @@ _check_cyclic_deps() {
     ' <<< "$graph_json")
   fi
 
-  # Kahn's cycle detection via jq — returns "ok" or "cyclic"
   local result
   result=$(jq -r '
     . as $tickets |
@@ -62,20 +56,9 @@ _check_cyclic_deps() {
   [[ "$result" == "ok" ]]
 }
 
-# ── Ready-ticket ranking ──────────────────────────────────────────────────────
-# Inputs (reads from env, set by _setup or _setup_readonly):
-#   $QUEUE_FILE, $DONE_FILE
-#   $STATUS_READY
-#   $UNBLOCK_P0_BUDGET, $UNBLOCK_P1_BUDGET
-#
-# Outputs (via declare -g):
-#   ranked_ready_json  — ordered array of all Ready tickets; tickets beyond
-#                          topo_count annotated with _block_reason: "blocked"|"cycle"
-#   topo_count         — index boundary: [0:topo_count] are schedulable, rest blocked/cyclic
+# Sets ranked_ready_json (every Ready ticket, ordered; tickets past topo_count carry
+# _block_reason "blocked" or "cycle") and topo_count.
 _rank_ready_tickets() {
-  # Build the set of "satisfied" dep IDs — deps that don't need to be waited on.
-  # Includes only done tickets.
-  # A dep pointing at any of these is treated as already fulfilled.
   local _satisfied_ids
   _satisfied_ids=$(jq '[.tickets[].id] | map(tostring)' \
     "$DONE_FILE")
@@ -93,14 +76,6 @@ _rank_ready_tickets() {
     return
   fi
 
-  # Annotate each Ready ticket with numeric sort keys and split its deps into
-  # two buckets:
-  #   deps_ready     — unsatisfied deps that are also in the Ready list
-  #                      (these create ordering constraints between ready tickets)
-  #   deps_external  — unsatisfied deps NOT in the Ready list
-  #                      (these externally block the ticket entirely)
-  # `priority` is the string label ("P2") kept for output; `pri` is the
-  # numeric rank (0-3) used for integer comparisons in bash.
   local _ticket_rows
   _ticket_rows=$(jq -r \
     --argjson sat "$_satisfied_ids" \
@@ -128,8 +103,6 @@ _rank_ready_tickets() {
          )) | join(" "))
       } | @base64' <<< "$_all_ready_json")
 
-  # Load annotated ticket data into bash associative arrays for fast lookup.
-  # _eff_pri starts equal to _orig_pri; budget promotion may lower it later.
   declare -A _eff_pri _orig_pri _eff_sz _ticket_deps_ready _ticket_deps_external _ticket_priority _has_external_block
   declare -a _ticket_ids=()
 
@@ -154,14 +127,10 @@ _rank_ready_tickets() {
     [[ -n "${_ticket_deps_external["$_id"]}" ]] && _has_external_block["$_id"]=true
   done <<< "$_ticket_rows"
 
-  # ── Cycle detection (Kahn's algorithm, pass 1) ──────────────────────────
-  # Build in-degree counts and reverse-dep map across ready-deps only.
-  # Any ticket not drained by the BFS is part of a cycle.
   declare -A _kahn_in _kahn_rdeps_c _kahn_proc_set
   declare -a _kahn_q=()
 
   local _tid _dep _cnt _cur_node _consumer
-  # Count how many ready deps each ticket is waiting on (in-degree).
   for _tid in "${_ticket_ids[@]}"; do
     _cnt=0
     for _dep in ${_ticket_deps_ready["$_tid"]:-}; do
@@ -171,20 +140,16 @@ _rank_ready_tickets() {
     _kahn_rdeps_c["$_tid"]=""
   done
 
-  # Build reverse map: for each dep, which tickets are waiting on it.
   for _tid in "${_ticket_ids[@]}"; do
     for _dep in ${_ticket_deps_ready["$_tid"]:-}; do
       [[ -n "${_eff_pri[$_dep]+_}" ]] && _kahn_rdeps_c["$_dep"]+=" $_tid"
     done
   done
 
-  # Seed the queue with tickets that have no unsatisfied ready deps.
   for _tid in "${_ticket_ids[@]}"; do
     (( _kahn_in["$_tid"] == 0 )) && _kahn_q+=("$_tid")
   done
 
-  # Process the queue: each time a ticket is drained, decrement the
-  # in-degree of anything waiting on it and enqueue newly unblocked tickets.
   local _kahn_head=0
   while (( _kahn_head < ${#_kahn_q[@]} )); do
     _cur_node="${_kahn_q[$_kahn_head]}"
@@ -196,7 +161,6 @@ _rank_ready_tickets() {
     done
   done
 
-  # Any ticket not in _kahn_proc was never drained — it's in a cycle.
   declare -A _is_cyclic=()
   for _tid in "${_ticket_ids[@]}"; do
     if [[ -z "${_kahn_proc_set[$_tid]+_}" ]]; then
@@ -205,7 +169,6 @@ _rank_ready_tickets() {
     fi
   done
 
-  # ── Budget promotion (BFS transitive deps) ──────────────────────────────
   # For high-priority tickets (P0/P1), walk the full transitive dep tree and
   # check if the total cost (sum of dep sizes) fits within the configured
   # budget. If it does, promote all transitive deps to the ticket's priority
@@ -253,10 +216,9 @@ _rank_ready_tickets() {
   for _tid in "${_sorted_ids[@]}"; do
     [[ "${_is_cyclic[$_tid]:-}" == "true" ]] && continue
     _local_pri=${_orig_pri["$_tid"]}
-    (( _local_pri >= 2 )) && continue   # only promote for P0/P1 tickets
+    (( _local_pri >= 2 )) && continue
     mapfile -t _trans_deps < <(_transitive_deps_bfs "$_tid")
     [[ ${#_trans_deps[@]} -eq 0 ]] && continue
-    # Sum dep costs; P0 deps are free (they're already critical).
     _total_cost=0
     for _dep_id in "${_trans_deps[@]}"; do
       _dep_priority="${_ticket_priority[$_dep_id]:-$PRIORITY_2}"
@@ -267,7 +229,6 @@ _rank_ready_tickets() {
       fi
       _total_cost=$(( _total_cost + _dep_cost ))
     done
-    # Promote if within budget (P0 budget empty = infinite).
     _promote=false
     if [[ "${_ticket_priority[$_tid]}" == "$PRIORITY_0" ]]; then
       [[ -z "$_p0_budget" || "$_total_cost" -le "$_p0_budget" ]] && _promote=true
@@ -281,16 +242,11 @@ _rank_ready_tickets() {
     fi
   done
 
-  # ── Topological sort with effective priority (Kahn's, pass 2) ───────────
-  # Same Kahn's structure as cycle detection, but now we greedily pick the
-  # best available ticket at each step (lowest eff priority → size → id)
-  # rather than processing in arbitrary order.
   declare -A _pending _rdeps_map _output_set
   declare -a _available=() _output_ids=()
 
   local _best _best_pri _best_sz _best_id_num _id_num _new_avail
 
-  # In-degree and reverse map, excluding cyclic tickets.
   for _tid in "${_ticket_ids[@]}"; do
     [[ "${_is_cyclic[$_tid]:-}" == "true" ]] && continue
     _cnt=0
@@ -316,7 +272,6 @@ _rank_ready_tickets() {
     (( _pending["$_tid"] == 0 )) && _available+=("$_tid")
   done
 
-  # Greedily emit the best available ticket, then unlock its dependents.
   # Tiebreak: effective priority → size → ticket ID (lower = older = first).
   while (( ${#_available[@]} > 0 )); do
     _best="" _best_pri=999 _best_sz=999 _best_id_num=999999
@@ -342,24 +297,16 @@ _rank_ready_tickets() {
     done
   done
 
-  # topo_count marks the boundary between actionable and blocked tickets in
-  # _output_ids. Tickets before this index have no unsatisfied deps.
   declare -g topo_count
   topo_count=${#_output_ids[@]}
 
-  # ── Append blocked tickets (externally blocked, then circular) ───────────
-  # These come after the actionable slice so they still appear in the output
-  # (visible but clearly tagged), sorted by priority within each group.
-
   local -a _rr_remaining_blocked=() _rr_cyclic_ids=()
 
-  # Externally-blocked: not in _output_ids and not cyclic.
   for _tid in "${_ticket_ids[@]}"; do
     [[ "${_is_cyclic[$_tid]:-}" == "true" ]] && continue
     [[ -z "${_output_set[$_tid]+_}" ]] && _rr_remaining_blocked+=("$_tid")
   done
 
-  # Sort externally-blocked by effective priority → size → id.
   mapfile -t _rr_remaining_blocked < <(
     for _tid in "${_rr_remaining_blocked[@]+"${_rr_remaining_blocked[@]}"}"; do
       printf '%d %d %d\n' "${_eff_pri[$_tid]}" "${_eff_sz[$_tid]}" "$_tid"
@@ -379,8 +326,6 @@ _rank_ready_tickets() {
   )
   [[ ${#_rr_cyclic_ids[@]} -gt 0 ]] && _output_ids+=("${_rr_cyclic_ids[@]}")
 
-  # Reorder _all_ready_json to match _output_ids, annotating blocked/cyclic tickets
-  # with _block_reason so the display layer can derive tags from the JSON alone.
   if [[ ${#_output_ids[@]} -gt 0 ]]; then
     local _order_json _blocked_json _cyclic_json
     _order_json=$(printf '%s\n' "${_output_ids[@]}" | jq -R 'tonumber' | jq -s '.')

@@ -1,33 +1,6 @@
 #!/usr/bin/env bash
 # edit.sh — Edit ticket properties
-#
-# Usage:
-#   atoshell edit <id> [options]
-#
-# Aliases: henshu, mod
-#
-# Options:
-#   --title|-T <text|change>                                            Update title; "change" = interactive
-#   --description|--desc|--body|-b <text|change>                        Update description; "change" = interactive
-#   --type|--kind|-t <name|0-2>                                         Set ticket type (0=Bug 1=Feature 2=Task)
-#   --priority|-p <value|0-3>                                           Set priority (P0/P1/P2/P3 or 0–3)
-#   --size|-s <value|0-4>                                               Set size (XS/S/M/L/XL or 0–4)
-#   --status|-S <status|col#>                                           Move ticket (name, multi-word, or column number 1–4)
-#   --disciplines|--discipline|--dis|-d [add|remove|clear] <vals>       Manage fixed discipline tags (default: add)
-#   --accountable|--assign|-a [add|remove|clear] <vals>                 Manage accountable (default: add)
-#   --dependencies|--dependency|--depends|-D [add|remove|clear] <vals>  Manage dependencies (default: add)
-#   --as <agent-N|number>                                               Attribute updated_by to a numbered agent in non-interactive mode
-# Options (Output):
-#   --json|-j                                                           Output changed ticket as JSON
-#   --help|-h                                                           Show 'edit' usage help and exit
-#
-# To add, edit or remove comments: atoshell comment <id> [options]
-#
-# Valid disciplines (fixed): Frontend, Backend, Database, Cloud, DevOps, Architecture, Automation, QA, Research, Core
-# Discipline aliases: fe=Frontend, be=Backend
-# Use the narrowest accurate discipline set.
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
@@ -36,7 +9,6 @@ json=false
 _cli_json_requested "$@" && json=true
 _setup
 
-# ── Parse flags ───────────────────────────────────────────────────────────────
 ticket_id=""
 title_interactive=false title=""
 desc_interactive=false desc_changed=false description=""
@@ -96,8 +68,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       any_changes=true ;;
     --status|-S)
-      # Collect all remaining non-flag words as the status (supports "in progress" without quotes)
-      shift  # consume the flag itself
+      shift
       [[ $# -eq 0 ]] && _cli_missing_value "$json" "--status"
       raw_status=""
       while [[ $# -gt 0 && "$1" != -* ]]; do
@@ -226,7 +197,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# ── Resolve ticket ────────────────────────────────────────────────────────────
 [[ -z "$ticket_id" || "$ticket_id" == -* ]] && _cli_error "$json" "MISSING_ARGUMENT" "missing ticket ID. Usage: atoshell edit <id> [flags]." "argument" "id"
 [[ ! "$ticket_id" =~ ^[0-9]+$ ]] && _cli_error "$json" "INVALID_TICKET_ID" "ticket ID must be a number." "got" "$ticket_id"
 src_file="$(_find_ticket_file "$ticket_id" 2>/dev/null)" || _cli_error "$json" "TICKET_NOT_FOUND" "ticket #$ticket_id not found." "id" "$ticket_id"
@@ -237,7 +207,6 @@ $any_changes || {
 
 actor="$(_resolve_actor "$as" "$json")"
 
-# ── Interactive prompts ───────────────────────────────────────────────────────
 if $title_interactive; then
   current_title=$(jq -r --arg id "$ticket_id" \
     '.tickets[] | select(.id | tostring == $id) | .title' "$src_file")
@@ -253,7 +222,6 @@ if $desc_interactive; then
   description="$(_sanitize_text "$description")"
 fi
 
-# ── Pre-flight: validate and warn on removes ──────────────────────────────────
 $json || printf '\n'
 
 # Disciplines: validate names before the write lock; remove presence is checked
@@ -282,7 +250,6 @@ for dep in "${dep_ids[@]+"${dep_ids[@]}"}"; do
   resolved_dep_ids+=("$dep")
 done
 
-# ── Apply changes ─────────────────────────────────────────────────────────────
 declare -a edit_messages=()
 applied_changes=false
 _edit_record() {
@@ -359,49 +326,43 @@ if [[ "$dep_action" == "remove" && "${#resolved_dep_ids[@]}" -gt 0 ]]; then
 fi
 
 _state_transaction_begin
-# Title
 if [[ -n "$title" ]]; then
   jq_inplace "$src_file" --arg id "$ticket_id" --arg v "$title" \
     '(.tickets[] | select(.id | tostring == $id) | .title) = $v'
   _edit_record '  [OK] title → %s' "$title"
 fi
 
-# Description
 if $desc_changed; then
   jq_inplace "$src_file" --arg id "$ticket_id" --arg v "$description" \
     '(.tickets[] | select(.id | tostring == $id) | .description) = $v'
   _edit_record '  [OK] description updated'
 fi
 
-# Type
 if [[ -n "$type" ]]; then
   jq_inplace "$src_file" --arg id "$ticket_id" --arg v "$type" \
     '(.tickets[] | select(.id | tostring == $id) | .type) = $v'
   _edit_record '  [OK] type → %s' "$type"
 fi
 
-# Priority
 if [[ -n "$priority" ]]; then
   jq_inplace "$src_file" --arg id "$ticket_id" --arg v "$priority" \
     '(.tickets[] | select(.id | tostring == $id) | .priority) = $v'
   _edit_record '  [OK] priority → %s' "$priority"
 fi
 
-# Size
 if [[ -n "$size" ]]; then
   jq_inplace "$src_file" --arg id "$ticket_id" --arg v "$size" \
     '(.tickets[] | select(.id | tostring == $id) | .size) = $v'
   _edit_record '  [OK] size → %s' "$size"
 fi
 
-# Status (may move ticket between files)
 if [[ -n "$status" ]]; then
   dest_file="$(_status_to_file "$status")"
   if [[ "$src_file" != "$dest_file" ]]; then
     ticket=$(jq --arg id "$ticket_id" --arg s "$status" \
       '.tickets[] | select(.id | tostring == $id) | .status = $s' "$(_state_transaction_current_file "$src_file")")
     _move_ticket_json "$src_file" "$dest_file" "$ticket_id" "$ticket"
-    src_file="$dest_file"   # subsequent changes apply to the new file
+    src_file="$dest_file"
   else
     jq_inplace "$src_file" --arg id "$ticket_id" --arg s "$status" \
       '(.tickets[] | select(.id | tostring == $id) | .status) = $s'
@@ -409,7 +370,6 @@ if [[ -n "$status" ]]; then
   _edit_record '  [OK] status → %s' "$status"
 fi
 
-# Disciplines
 if [[ "$disc_action" == "clear" ]]; then
   jq_inplace "$src_file" --arg id "$ticket_id" \
     '(.tickets[] | select(.id | tostring == $id) | .disciplines) = []'
@@ -427,7 +387,6 @@ elif [[ "$disc_action" == "add" && "${#resolved_disc_ids[@]}" -gt 0 ]]; then
   _edit_record '  [OK] disciplines added: %s' "$(IFS=', '; echo "${resolved_disc_ids[*]}")"
 fi
 
-# Accountable
 if [[ "$acct_action" == "clear" ]]; then
   jq_inplace "$src_file" --arg id "$ticket_id" \
     '(.tickets[] | select(.id | tostring == $id) | .accountable) = []'
@@ -445,7 +404,6 @@ elif [[ "$acct_action" == "add" && "${#acct_ids[@]}" -gt 0 ]]; then
   _edit_record '  [OK] accountable added: @%s' "$(IFS=', @'; echo "${acct_ids[*]}")"
 fi
 
-# Dependencies
 if [[ "$dep_action" == "clear" ]]; then
   jq_inplace "$src_file" --arg id "$ticket_id" \
     '(.tickets[] | select(.id | tostring == $id) | .dependencies) = []'
@@ -464,7 +422,6 @@ elif [[ "$dep_action" == "add" && "${#resolved_dep_ids[@]}" -gt 0 ]]; then
 fi
 
 if $applied_changes; then
-  # ── Stamp audit fields ──────────────────────────────────────────────────────
   jq_inplace "$src_file" --arg id "$ticket_id" --arg by "$actor" \
     --arg ts "$(_timestamp)" \
     '(.tickets[] | select(.id | tostring == $id)) |= . + {updated_by: $by, updated_at: $ts}'

@@ -1,0 +1,6 @@
+uninstall.sh — atoshell uninstaller
+
+Usage:
+  atoshell uninstall
+
+Aliases: nuku, purge

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # State transaction and atomic JSON update helpers for atoshell.
 
-# ── Temporary files ──────────────────────────────────────────────────────────
 _mktemp_sibling() {
   local target="$1"
   local dir base
@@ -18,7 +17,6 @@ _state_tmp_cleanup() {
   [[ -n "$tmp" ]] && rm -f "$tmp"
 }
 
-# ── Transaction paths ────────────────────────────────────────────────────────
 _state_transaction_dir() {
   printf '%s/.transaction' "$ATO_DIR"
 }
@@ -62,7 +60,6 @@ _state_transaction_current_file() {
   printf '%s' "$file"
 }
 
-# ── Transaction staging and recovery ─────────────────────────────────────────
 _state_transaction_key_for_file() {
   local file="$1"
   local manifest key path count
@@ -190,10 +187,6 @@ _state_transaction_commit() {
   fi
 }
 
-# ── Atomic JSON updates ──────────────────────────────────────────────────────
-
-# Atomically update a JSON file in-place using jq.
-# Usage: jq_inplace <file> [jq args...]
 jq_inplace() {
   local file="$1"
   local tmp owns_lock=false status=0

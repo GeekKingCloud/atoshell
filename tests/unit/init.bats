@@ -7,7 +7,6 @@
 # "Already initialized" tests use local fakes so update.sh stays offline
 # while Phase 2 syncs files and config.
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 setup() {
   export TEST_PROJECT="$BATS_TEST_TMPDIR/myproject"
   mkdir -p "$TEST_PROJECT"
@@ -23,7 +22,6 @@ setup() {
   cd "$TEST_PROJECT"
 }
 
-# ── 1. Fresh init — files created ─────────────────────────────────────────────
 @test "init --help: exits 0 without creating project state" {
   run atoshell init --help
   [ "$status" -eq 0 ]
@@ -72,7 +70,6 @@ setup() {
   [ -f ".atoshell/config.env" ]
 }
 
-# ── 2. Fresh init — file contents ─────────────────────────────────────────────
 @test "init: queue.json has valid .tickets array" {
   run atoshell init
   [ "$status" -eq 0 ]
@@ -98,7 +95,6 @@ setup() {
   [ "$val" -eq 1 ]
 }
 
-# ── 3. Fresh init — .gitignore ────────────────────────────────────────────────
 @test "init: .gitignore created when absent" {
   run atoshell init
   [ "$status" -eq 0 ]
@@ -151,7 +147,6 @@ setup() {
   ! grep -qF '.atoshell/archive.json' .gitignore
 }
 
-# ── 4. Fresh init — output ────────────────────────────────────────────────────
 @test "init: output contains 'Ready'" {
   run atoshell init
   [ "$status" -eq 0 ]
@@ -163,7 +158,6 @@ setup() {
   [[ "$output" == *"$TEST_PROJECT"* ]]
 }
 
-# ── 5. Command aliases ────────────────────────────────────────────────────────
 @test "init: kido alias works" {
   run atoshell kido
   [ "$status" -eq 0 ]
@@ -175,9 +169,6 @@ setup() {
   [ -d ".atoshell" ]
 }
 
-# ── 6. Already initialized — delegates to update ──────────────────────────────
-# Provides a fake curl to prove update.sh does not call the old installer fallback.
-# Phase 2 finds the existing project and syncs files and config; exits 0.
 _stub_curl() {
   printf '#!/usr/bin/env bash\nprintf "curl should not be called during init/update tests.\\n" >&2\nexit 99\n' > "$BATS_TEST_TMPDIR/bin/curl"
   chmod +x "$BATS_TEST_TMPDIR/bin/curl"

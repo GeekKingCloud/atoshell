@@ -8,7 +8,6 @@
 # TTY-dependent functions (ask, ask_yn, ask_pick) are not tested here.
 # Board renderer (_print_board) is covered by show.bats and list.bats.
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 setup() {
   export TEST_PROJECT="$BATS_TEST_TMPDIR/myproject"
   mkdir -p "$TEST_PROJECT"
@@ -38,7 +37,6 @@ setup() {
   cd "$TEST_PROJECT"
 }
 
-# ── 1. _require_tty ───────────────────────────────────────────────────────────
 @test "_require_tty: exits 1 when stdin is not a TTY" {
   run _require_tty
   [ "$status" -eq 1 ]
@@ -48,7 +46,6 @@ setup() {
   [[ "$output" == *"stdin is not a TTY"* ]]
 }
 
-# ── 2. _out / _outf ───────────────────────────────────────────────────────────
 @test "_out: prints string when ATOSHELL_QUIET=0" {
   ATOSHELL_QUIET=0
   result=$(_out "hello")
@@ -80,7 +77,6 @@ setup() {
   [ -z "$result" ]
 }
 
-# ── 2b. Actor resolution ──────────────────────────────────────────────────────
 @test "_normalize_actor: bare positive integer becomes agent-N" {
   result=$(_normalize_actor "10")
   [ "$result" = "agent-10" ]
@@ -198,7 +194,6 @@ setup() {
   [[ "$result" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}-06:00$ ]]
 }
 
-# ── 3. jq_inplace ─────────────────────────────────────────────────────────────
 @test "_mktemp_sibling: creates temp files beside the target" {
   local f="$TEST_PROJECT/.atoshell/queue.json"
   local tmp
@@ -233,7 +228,6 @@ setup() {
   [ -z "$output" ]
 }
 
-# ── 4. _resolve_project ───────────────────────────────────────────────────────
 @test "_resolve_project: returns cwd when .atoshell/ exists" {
   result=$(_resolve_project)
   [ "$result" = "$TEST_PROJECT" ]
@@ -261,7 +255,6 @@ setup() {
   [ "$status" -ne 0 ]
 }
 
-# ── 5. _load_config defaults ──────────────────────────────────────────────────
 @test "_load_config: STATUS_READY defaults to 'Ready'" {
   [ "$STATUS_READY" = "Ready" ]
 }
@@ -287,7 +280,6 @@ setup() {
   [ "$META_FILE" = "$TEST_PROJECT/.atoshell/meta.json" ]
 }
 
-# ── 6. _ensure_files ──────────────────────────────────────────────────────────
 @test "_ensure_files: creates queue.json when missing" {
   rm "$QUEUE_FILE"
   _ensure_files
@@ -361,7 +353,6 @@ setup() {
   [[ "$output" == *"missing state file"* ]]
 }
 
-# ── 7. _resolve_status ────────────────────────────────────────────────────────
 @test "_resolve_status: returns 'Ready' for 'ready'" {
   result=$(_resolve_status "ready")
   [ "$result" = "Ready" ]
@@ -403,7 +394,6 @@ setup() {
   [ "$result" = "Done" ]
 }
 
-# ── 8. _status_to_file ────────────────────────────────────────────────────────
 @test "_status_to_file: Ready routes to queue.json" {
   result=$(_status_to_file "Ready")
   [ "$result" = "$QUEUE_FILE" ]
@@ -420,7 +410,6 @@ setup() {
   result=$(_status_to_file "Done")
   [ "$result" = "$DONE_FILE" ]
 }
-# ── 9. _resolve_type ──────────────────────────────────────────────────────────
 @test "_resolve_type: returns 'Bug' for 'bug'" {
   result=$(_resolve_type "bug")
   [ "$result" = "Bug" ]
@@ -454,7 +443,6 @@ setup() {
   [ "$result" = "Task" ]
 }
 
-# ── 10. _resolve_priority ─────────────────────────────────────────────────────
 @test "_resolve_priority: returns 'P0' for 'p0'" {
   result=$(_resolve_priority "p0")
   [ "$result" = "P0" ]
@@ -488,7 +476,6 @@ setup() {
   [ "$result" = "P3" ]
 }
 
-# ── 11. _resolve_size ─────────────────────────────────────────────────────────
 @test "_resolve_size: returns 'XS' for 'xs'" {
   result=$(_resolve_size "xs")
   [ "$result" = "XS" ]
@@ -526,7 +513,6 @@ setup() {
   [ "$result" = "XL" ]
 }
 
-# ── 12. _resolve_discipline ───────────────────────────────────────────────────
 @test "_resolve_discipline: returns 'Frontend' for 'frontend'" {
   result=$(_resolve_discipline "frontend")
   [ "$result" = "Frontend" ]
@@ -583,7 +569,6 @@ setup() {
   done
 }
 
-# ── 13. _find_ticket_file ─────────────────────────────────────────────────────
 @test "_find_ticket_file: finds ticket #1 in queue.json" {
   result=$(_find_ticket_file "1")
   [ "$result" = "$QUEUE_FILE" ]
@@ -605,7 +590,6 @@ setup() {
   [[ "$output" == *"999"* ]]
 }
 
-# ── 14. _next_id ──────────────────────────────────────────────────────────────
 @test "_next_id: returns 6 (current next_id)" {
   result=$(_next_id)
   [ "$result" -eq 6 ]
@@ -621,7 +605,6 @@ setup() {
   [ "$second" -eq $(( first + 1 )) ]
 }
 
-# ── 15. _get_uuid ─────────────────────────────────────────────────────────────
 @test "_get_uuid: returns a non-empty string" {
   result=$(_get_uuid)
   [ -n "$result" ]
@@ -636,9 +619,7 @@ setup() {
   [ "$first" != "$second" ]
 }
 
-# ── 16. _check_cyclic_deps ────────────────────────────────────────────────────
 @test "_check_cyclic_deps: returns 0 (no cycle) for valid deps" {
-  # #2 depends on #1 — no cycle
   _check_cyclic_deps "2" "1"
   [ "$?" -eq 0 ]
 }
@@ -647,19 +628,15 @@ setup() {
   [ "$?" -eq 0 ]
 }
 @test "_check_cyclic_deps: returns 1 (cycle detected) for self-dep" {
-  # Ticket depending on itself is a cycle
   run _check_cyclic_deps "1" "1"
   [ "$status" -ne 0 ]
 }
 @test "_check_cyclic_deps: detects A→B→A cycle" {
-  # Add a dep from #2 back to itself via jq to create A→B→A
   jq_inplace "$QUEUE_FILE" '(.tickets[] | select(.id==1)).dependencies = [2]'
-  # Now asking if #2 can depend on #1 would create 1→2→1
   run _check_cyclic_deps "2" "1"
   [ "$status" -ne 0 ]
 }
 
-# ── 17. _config_defaults ──────────────────────────────────────────────────────
 @test "_config_defaults: output includes STATUS_READY" {
   result=$(_config_defaults)
   [[ "$result" == *"STATUS_READY"* ]]
