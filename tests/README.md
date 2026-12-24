@@ -57,7 +57,7 @@ populated from `tests/fixtures/`. Tests cannot interfere with each other.
 - **`unit/parser.bats`**     — parser-contract tests for unknown options, missing values, unexpected positional args, and JSON-mode stderr/stdout failures on manually parsed commands
 - **`unit/package.bats`**    — npm-compatible package metadata and package dry-run coverage
 - **`unit/prints.bats`**     — direct rendering coverage for board, blocker, banner, and quiet-mode behavior
-- **`unit/state.bats`**      — direct state helper coverage for locks, atomic writes, transaction recovery, and concurrent ID allocation
+- **`unit/state.bats`**      — direct state helper coverage for locks, atomic writes, transaction recovery, failed I/O, coherent snapshots, unsafe state and concurrent ID allocation
 - **`unit/show.bats`**       — `atoshell show`: ticket detail display, board view, `show next`, dep context (`blocked_by`/`blocking`) in human and JSON output, structured errors (`TICKET_NOT_FOUND`, `NO_READY_TICKETS`, `INVALID_TICKET_ID`)
 - **`unit/edit.bats`**       — `atoshell edit`: all field mutations, status-driven file moves, `--as` audit stamping
 - **`unit/delete.bats`**     — `atoshell delete`: single and multi-ID removal across files, dependency cleanup on deletion

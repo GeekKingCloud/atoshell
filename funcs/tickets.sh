@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Ticket domain resolver and rendering support helpers for atoshell.
 
-# ── Dependency context ───────────────────────────────────────────────────────
+# Dependency context is computed at read time, never stored; only Done satisfies a dependency.
 _ticket_dep_context() {
-  # Computed dependency context is read-time metadata; it is never stored on
-  # tickets and always treats only Done as satisfied.
   local id="$1"
   local src_file="$2"
 
@@ -32,10 +30,6 @@ _ticket_dep_context() {
   ' "$src_file" "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE"
 }
 
-# ── Type, priority, and size resolvers ───────────────────────────────────────
-
-# Validate input against the type list (case-insensitive) or index (0-2).
-# Prints the canonical type name and returns 0, or exits 1 on no match.
 _resolve_type() {
   local input="${1,,}"
   local json="${2:-false}"
@@ -62,8 +56,6 @@ _resolve_type() {
   exit 1
 }
 
-# Validate input against the priority list (case-insensitive) or index (0-3).
-# Prints the canonical priority name and returns 0, or exits 1 on no match.
 _resolve_priority() {
   local input="${1,,}"
   local json="${2:-false}"
@@ -91,22 +83,20 @@ _resolve_priority() {
   exit 1
 }
 
-# Validate input against the size list (case-insensitive) or index (0-4).
-# Prints the canonical size name and returns 0, or exits 1 on no match.
 _resolve_size() {
   local input="${1,,}"
   local json="${2:-false}"
   local -a known=("$SIZE_0" "$SIZE_1" "$SIZE_2" "$SIZE_3" "$SIZE_4")
   local size_label
 
+  for size_label in "${known[@]}"; do
+    [[ "${size_label,,}" == "$input" ]] && { printf '%s' "$size_label"; return 0; }
+  done
+
   if [[ "$1" =~ ^[0-4]$ ]]; then
     printf '%s' "${known[$1]}"
     return 0
   fi
-
-  for size_label in "${known[@]}"; do
-    [[ "${size_label,,}" == "$input" ]] && { printf '%s' "$size_label"; return 0; }
-  done
 
   if [[ "$json" == true ]]; then
     _json_error "INVALID_SIZE" "got" "$1"
@@ -121,7 +111,6 @@ _resolve_size() {
   exit 1
 }
 
-# ── Filter resolvers ─────────────────────────────────────────────────────────
 _resolve_enum_filter() {
   local raw="$1"
   local resolver="$2"
@@ -160,11 +149,6 @@ _resolve_size_filter() {
   _resolve_enum_filter "$1" _resolve_size "${2:-false}" INVALID_SIZE
 }
 
-# ── Status and routing helpers ───────────────────────────────────────────────
-
-# Resolve a user-supplied status string (case-insensitive) or column number (1-4)
-# to the canonical value. Prints the canonical status and returns 0, or prints an
-# error and exits 1.
 _resolve_status() {
   local input="${1,,}"
   local json="${2:-false}"
@@ -189,7 +173,6 @@ _resolve_status() {
   exit 1
 }
 
-# Route a status name to the file that owns it.
 _status_to_file() {
   local status="$1"
 
@@ -201,8 +184,6 @@ _status_to_file() {
     printf '%s\n' "$QUEUE_FILE"
   fi
 }
-
-# ── Input normalization ──────────────────────────────────────────────────────
 
 # Keep stored ticket text raw; terminal safety is enforced at human render time.
 _sanitize_line() {
@@ -221,9 +202,6 @@ _sanitize_text() {
   printf '%s' "$1"
 }
 
-# ── Discipline helpers ───────────────────────────────────────────────────────
-
-# Print each discipline on its own line.
 _list_disciplines() {
   local IFS=','
   local discipline_label
@@ -233,8 +211,6 @@ _list_disciplines() {
   done
 }
 
-# Validate input against the disciplines list (case-insensitive).
-# Prints the canonical discipline name and returns 0, or exits 1 on no match.
 _resolve_discipline() {
   local input="${1,,}"
   local json="${2:-false}"
@@ -261,7 +237,6 @@ _resolve_discipline() {
   exit 1
 }
 
-# Resolve comma-separated discipline input; sets caller-scope $disciplines.
 _resolve_discs() {
   local json="${2:-false}"
   local -a disc_inputs=() resolved_discs=()

@@ -1,0 +1,12 @@
+delete.sh — Delete one or more tickets
+
+Usage:
+  atoshell delete <id[,id,...]> [options]
+
+Aliases: kesu, wipe
+
+Options:
+  --yes|-y   Skip confirmation prompts (also auto-removes dangling dependencies)
+Options (Output):
+  --json|-j  Output deletion summary as JSON (requires --yes)
+  --help|-h  Show 'delete' usage help and exit

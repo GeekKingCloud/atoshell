@@ -3,14 +3,11 @@
 #   load '../helpers/setup'
 
 setup_fixture_project() {
-  # Temporary project directory — isolated per test
   export TEST_PROJECT="$BATS_TEST_TMPDIR/myproject"
   mkdir -p "$TEST_PROJECT"
 
-  # Resolve the atoshell repo root (tests/helpers/ → ../..)
   export ATOSHELL_REPO="$(cd "$BATS_TEST_DIRNAME/../../" && pwd)"
 
-  # Create a wrapper named "atoshell" in the tmp dir so tests call it naturally.
   # A wrapper script (not a symlink) is required so that BASH_SOURCE[0] inside
   # atoshell.sh resolves to the real repo path, letting it find add.sh etc.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
@@ -19,14 +16,12 @@ setup_fixture_project() {
   chmod +x "$BATS_TEST_TMPDIR/bin/atoshell"
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 
-  # Populate .atoshell/ with fixture data
   mkdir -p "$TEST_PROJECT/.atoshell"
   cp "$BATS_TEST_DIRNAME/../fixtures/queue.json"   "$TEST_PROJECT/.atoshell/queue.json"
   cp "$BATS_TEST_DIRNAME/../fixtures/backlog.json" "$TEST_PROJECT/.atoshell/backlog.json"
   cp "$BATS_TEST_DIRNAME/../fixtures/done.json"    "$TEST_PROJECT/.atoshell/done.json"
   cp "$BATS_TEST_DIRNAME/../fixtures/meta.json"    "$TEST_PROJECT/.atoshell/meta.json"
 
-  # Write a minimal config so status names are predictable
   printf '%s\n' \
     'STATUS_BACKLOG="Backlog"' \
     'STATUS_READY="Ready"' \
@@ -35,7 +30,6 @@ setup_fixture_project() {
     'USERNAME="testuser"' \
     > "$TEST_PROJECT/.atoshell/config.env"
 
-  # Run every test from inside the project
   cd "$TEST_PROJECT"
 }
 

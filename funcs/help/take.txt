@@ -1,0 +1,25 @@
+take.sh — Assign yourself to a ticket and move it to In Progress
+
+Usage:
+  atoshell take [id] [options]
+  atoshell take next [options]
+
+Aliases: toru, snatch, grab
+
+Options:
+  --as <agent-N|number>                    Take on behalf of a numbered agent (e.g. agent-1 or 1)
+Options (Filters — next only):
+  --type|--kind|-t <Bug|Feature|Task|0-2>  Filter by type, comma-separated
+  --priority|-p <P0|P1|...|0-3>            Filter by priority, comma-separated
+  --size|-s <XS|S|M|L|XL|0-4>              Filter by size, comma-separated
+  --disciplines|--discipline|--dis|-d <n>  Filter by fixed discipline tags, comma-separated
+Options (Behaviour — id only):
+  --force|-F                               Override done guard and accountable warnings (mutually exclusive with next)
+Options (Output):
+  --json|-j                                Output ticket as JSON after taking
+  --help|-h                                Show 'take' usage help and exit
+
+Valid disciplines (fixed): Frontend, Backend, Database, Cloud, DevOps,
+  Architecture, Automation, QA, Research, Core
+Discipline aliases: fe=Frontend, be=Backend
+Use discipline filters to claim work that matches your capability area.

@@ -27,30 +27,9 @@ atoshell move 1 4                                         # mark done (column 4)
 atoshell edit 1 --priority p1                             # also works via edit
 ```
 
-Run `atoshell` with no arguments for an interactive menu:
-
-```
-+--------------------------------------------------+
-|            atoshell — Menu                       |
-+--------------------------------------------------+
-
-  0) init        — Initialise .atoshell/ in current directory
-  1) add         — Create a new ticket
-  2) show        — Show a ticket, next ready ticket, or kanban board
-  3) edit        — Edit ticket properties
-  4) delete      — Delete a ticket
-  5) list        — List tickets with optional filters
-  6) move        — Move ticket(s) to a new status (by name or column 1-4)
-  7) take        — Assign yourself to a ticket and move it to In Progress
-  8) comment     — Add, edit, or remove comments
-  9) search      — Search ticket content
-  10) update     — Update atoshell
-  11) uninstall  — Remove atoshell
-  12) install    — Install atoshell on this machine
-  13) version    — Print the atoshell version
-```
-
-Menu items start at 0 (init) rather than 1 for consistency with common CLI patterns.
+Run `atoshell` without arguments for the numbered interactive menu, or use
+`atoshell --help` for commands and aliases. `atoshell show board --help` explains
+how to include Done, lift column limits and wrap long titles.
 
 ## Install
 ```bash
@@ -115,6 +94,12 @@ shell launchers and also writes `atoshell.cmd` and `ato.cmd` so PowerShell and
 - Run `atoshell` with no arguments for the interactive menu.
 
 ---
+
+In JSON automation, only `NO_READY_TICKETS` means no eligible match for `next`.
+`show next` previews the configured user. `take next` checks the actual actor and
+filters under lock. Both require every dependency to be Done. Retry `STATE_LOCKED`
+later. Investigate `PROJECT_NOT_FOUND`, `INVALID_CONFIG`,
+`INVALID_STATE`, `DUPLICATE_TICKET_ID` or `RECOVERY_FAILED` before continuing.
 
 ## Commands
 
@@ -191,7 +176,7 @@ If an imported item includes an `id`, atoshell treats it as an import-local refe
 
 Omitted type, priority, size, and status fields use the project's configured defaults (`TYPE_2`, `PRIORITY_2`, `SIZE_2`, and `STATUS_READY`).
 
-All items are validated before anything is written. Errors across the whole batch are reported together.
+Pass `disciplines`, `accountable`, and `dependencies` as arrays, not comma-separated strings. Configured size labels take precedence over numeric shortcuts (e.g. story points). All items are validated before anything is written. Errors across the whole batch are reported together.
 
 ---
 
@@ -429,7 +414,8 @@ atoshell take next --as 1        # shorthand for agent-1
 - `--as` is only allowed in non-interactive mode and only accepts `agent-N` or a bare positive number. Omit `--as` to use `[agent]`.
 - Warns if the ticket is already In Progress — use `--force` to suppress.
 - Errors and does nothing if the ticket is Done — use `--force` to override, or use `atoshell move` / `atoshell edit` to reopen it first. `--force` cannot be combined with `next`.
-- Exits 1 if the ticket is currently assigned to other users — use `--force` to override.
+- `next` skips other owners and tickets with unfinished prerequisites, even when filters hide those prerequisites. `show next` uses your configured username; `take next` uses the claiming actor.
+- Explicit IDs bypass dependency ordering. If other people are assigned, taking by ID requires `--force`.
 
 ---
 
@@ -541,6 +527,10 @@ atoshell uninstall
 ---
 
 ## Project State
+
+If recovery of an interrupted write fails (`RECOVERY_FAILED`), `.transaction/` is
+kept for inspection rather than discarding its backups.
+
 Each project gets a `.atoshell/` directory:
 
 ```
@@ -553,6 +543,11 @@ Each project gets a `.atoshell/` directory:
 ```
 
 `queue.json`, `backlog.json`, and `done.json` are shared project state. `config.env` and `meta.json` are local-only.
+
+Use one authoritative checkout for writers. A local lock cannot coordinate worktrees,
+Git merges or another host. Stop writers during pulls. Writes raise a stale counter above
+all shared IDs and refuse duplicate IDs (`DUPLICATE_TICKET_ID`); resolve conflicting
+tickets and their dependency references before retrying.
 
 Ticket schema:
 
@@ -663,6 +658,8 @@ PRIORITY_3="Low"
 ```
 
 ### Size labels
+A configured numeric size label wins over its zero-based index. For example,
+with sizes 1, 2, 3, 5, 8, `--size 3` means 3, not 5.
 Rename the five size levels. Order is smallest → largest.
 
 ```bash
@@ -683,6 +680,8 @@ SIZE_4="8"
 ```
 
 ### Dependency budgets
+
+Use a blank value for unlimited promotion or a whole number.
 Ready-ticket ranking is built to find quick value without losing sight of
 important blocked work. Atoshell first orders Ready tickets by dependencies
 (a Kahn-style topological ranking), then applies priority, size, filters, and the
@@ -690,8 +689,8 @@ cleanup budget.
 
 When a valuable ticket is blocked, its blocker tickets can be pulled forward
 ahead of less important work if the blocker cleanup fits the budget for that
-priority. If the blocked ticket would require too much cleanup, `show next` /
-`take next` skip that chain and return the next best actionable ticket instead.
+priority. Over-budget prerequisites keep their normal ranking; the budget is
+not a ban on selecting them.
 
 ```bash
 UNBLOCK_P0_BUDGET=""   # empty = infinite

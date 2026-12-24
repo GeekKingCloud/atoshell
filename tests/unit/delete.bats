@@ -10,7 +10,6 @@
 
 load '../helpers/setup'
 
-# ── 1. Basic delete ───────────────────────────────────────────────────────────
 @test "delete: exit code 0" {
   run atoshell delete 1 --yes
   [ "$status" -eq 0 ]
@@ -40,7 +39,6 @@ load '../helpers/setup'
   [ "$count" -eq 0 ]
 }
 
-# ── 2. Other tickets unaffected ───────────────────────────────────────────────
 @test "delete: sibling queue ticket remains" {
   run atoshell delete 1 --yes
   [ "$status" -eq 0 ]
@@ -60,7 +58,6 @@ load '../helpers/setup'
   [ "$count" -eq 1 ]
 }
 
-# ── 3. Multi-delete (comma-separated) ─────────────────────────────────────────
 @test "delete: comma-separated IDs removes both" {
   run atoshell delete 1,2 --yes
   [ "$status" -eq 0 ]
@@ -98,7 +95,6 @@ load '../helpers/setup'
   [ "$a" -eq 0 ]
 }
 
-# ── 4. Flag aliases ───────────────────────────────────────────────────────────
 @test "delete: -y short flag bypasses confirmation" {
   run atoshell delete 1 -y
   [ "$status" -eq 0 ]
@@ -106,7 +102,6 @@ load '../helpers/setup'
   [ "$count" -eq 0 ]
 }
 
-# ── 5. Output content ─────────────────────────────────────────────────────────
 @test "delete: output contains 'Deleted'" {
   run atoshell delete 1 --yes
   [ "$status" -eq 0 ]
@@ -124,7 +119,6 @@ load '../helpers/setup'
   [[ "$output" == *"#2"* ]]
 }
 
-# ── 6. Error paths ────────────────────────────────────────────────────────────
 @test "delete: no ID argument exits 1" {
   run atoshell delete
   [ "$status" -eq 1 ]
@@ -161,8 +155,6 @@ load '../helpers/setup'
   [ "$status" -eq 1 ]
 }
 
-# ── 7. Dependency cleanup ─────────────────────────────────────────────────────
-# Fixture: ticket #3 depends on #1
 @test "delete: warns when deleted ticket has dependents" {
   run atoshell delete 1 --yes
   [ "$status" -eq 0 ]
@@ -224,7 +216,6 @@ EOF
   [[ "$output" != *"depends on"* ]]
 }
 
-# ── 8. JSON output ───────────────────────────────────────────────────────────
 @test "delete --json: outputs deletion summary object" {
   run atoshell delete 2 --yes --json
   [ "$status" -eq 0 ]
@@ -267,7 +258,6 @@ EOF
   [ "$count" -eq 1 ]
 }
 
-# ── --help flag ──────────────────────────────────────────────────────────────
 @test "delete --help: exits 0" {
   run atoshell delete --help
   [ "$status" -eq 0 ]
@@ -276,4 +266,20 @@ EOF
   run atoshell delete --help
   [ "$status" -eq 0 ]
   [[ "$output" == *"Usage"* ]]
+}
+
+@test "delete race: losing one target before lock acquisition aborts the JSON batch" {
+  local real_mkdir
+  real_mkdir=$(command -v mkdir)
+  cat > "$BATS_TEST_TMPDIR/bin/mkdir" <<EOF
+#!/usr/bin/env bash
+if [[ \$1 == */.lock ]]; then
+  printf '{"tickets":[]}\n' > .atoshell/backlog.json
+fi
+exec "$real_mkdir" "\$@"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/mkdir"
+  run_split atoshell delete 1,4 --yes --json
+  assert_json_error_split TICKET_NOT_FOUND
+  cmp .atoshell/queue.json "$BATS_TEST_DIRNAME/../fixtures/queue.json"
 }

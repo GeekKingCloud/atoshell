@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # State lock helpers for atoshell.
 
-# ── Lock path and metadata ───────────────────────────────────────────────────
 _state_lock_dir() {
   printf '%s/.lock' "$ATO_DIR"
 }
@@ -26,6 +25,7 @@ _state_lock_mtime_epoch() {
 }
 
 _state_lock_print_error() {
+  [[ ${json:-false} == true ]] && _json_error STATE_LOCKED
   local lock_dir meta
 
   lock_dir="$(_state_lock_dir)"
@@ -41,7 +41,6 @@ _state_lock_print_error() {
   printf 'Remove the lock only if no atoshell process is running.\n' >&2
 }
 
-# ── Lock owner detection ─────────────────────────────────────────────────────
 _state_lock_owner_alive() {
   local pid="${1:-}"
 
@@ -74,7 +73,6 @@ _state_lock_owner_matches() {
   [[ "$args" == *"$command_name"* ]]
 }
 
-# ── Stale lock recovery ──────────────────────────────────────────────────────
 _state_lock_reap_stale() {
   local lock_dir meta
   local created now pid
@@ -110,7 +108,6 @@ _state_lock_reap_stale() {
   rm -rf "$lock_dir"
 }
 
-# ── Lock lifecycle ───────────────────────────────────────────────────────────
 # Claim the lock by creating its metadata exclusively. noclobber makes Bash open
 # the file with O_EXCL, so exactly one caller wins. mkdir's exit status alone is
 # not a safe claim: uutils coreutils mkdir before 0.11 (Ubuntu 26.04) can exit 0
@@ -152,14 +149,17 @@ _state_lock_acquire() {
 
   _STATE_LOCK_HELD=true
   trap _state_lock_release EXIT
-  _state_transaction_recover
+  if ! _state_transaction_recover; then
+    _state_lock_release
+    _cli_error "${json:-false}" RECOVERY_FAILED 'cannot restore state; journal retained.'
+  fi
 }
 
 _state_lock_release() {
   if [[ "${_STATE_LOCK_HELD:-false}" == true ]]; then
     if declare -F _state_transaction_recover >/dev/null &&
       [[ "${_STATE_TRANSACTION_ACTIVE:-false}" == true ]]; then
-      _state_transaction_recover
+      _state_transaction_recover || printf 'Error: rollback failed; journal retained.\n' >&2
     fi
     rm -rf "$(_state_lock_dir)"
     _STATE_LOCK_HELD=false

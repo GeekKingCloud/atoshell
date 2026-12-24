@@ -3,7 +3,6 @@
 
 load '../helpers/setup'
 
-# ── 1. Basic field output ─────────────────────────────────────────────────────
 @test "show: exit code 0 for valid ticket" {
   run atoshell show 1
   [ "$status" -eq 0 ]
@@ -39,7 +38,6 @@ load '../helpers/setup'
   [[ "$output" == *"special characters"* ]]
 }
 
-# ── 2. Ticket location routing ────────────────────────────────────────────────
 @test "show: finds ticket in queue.json" {
   run atoshell show 2
   [ "$status" -eq 0 ]
@@ -56,7 +54,6 @@ load '../helpers/setup'
   [[ "$output" == *"Initial project setup"* ]]
 }
 
-# ── 3. Optional fields ────────────────────────────────────────────────────────
 @test "show: type field appears when set" {
   printf '{
     "tickets": [
@@ -132,7 +129,6 @@ load '../helpers/setup'
   [[ "$output" != *"Dependencies:"* ]]
 }
 
-# ── 4. Comments ───────────────────────────────────────────────────────────────
 @test "show: comments section appears when ticket has comments" {
   run atoshell show 2
   [ "$status" -eq 0 ]
@@ -180,7 +176,6 @@ load '../helpers/setup'
   [[ "$output" == *"Second comment"* ]]
 }
 
-# ── 5. --details flag ─────────────────────────────────────────────────────────
 @test "show --details: exit code 0" {
   run atoshell show 1 --details
   [ "$status" -eq 0 ]
@@ -263,7 +258,6 @@ load '../helpers/setup'
   [[ "$output" != *"Created:"* ]]
 }
 
-# ── 6. --json output ──────────────────────────────────────────────────────────
 @test "show --json: exit code 0" {
   run atoshell show 1 --json
   [ "$status" -eq 0 ]
@@ -335,7 +329,6 @@ load '../helpers/setup'
   echo "$output" | jq -e '.id' > /dev/null
 }
 
-# ── 7. Board subcommand ───────────────────────────────────────────────────────
 @test "show board: exit code 0" {
   run atoshell show board
   [ "$status" -eq 0 ]
@@ -443,7 +436,6 @@ EOF
   [ "$(jq -r '.scope' "$BATS_TEST_TMPDIR/stderr")" = "baord" ]
 }
 
-# ── 8. Error cases ────────────────────────────────────────────────────────────
 @test "show: no argument exits non-zero" {
   run atoshell show
   [ "$status" -ne 0 ]
@@ -465,7 +457,6 @@ EOF
   [[ "$output" == *"999"* ]]
 }
 
-# ── 9. show next ──────────────────────────────────────────────────────────────
 @test "show next: exit code 0 when ready ticket available" {
   run atoshell show next
   [ "$status" -eq 0 ]
@@ -574,7 +565,6 @@ EOF
   [ "$id" -eq 2 ]
 }
 
-# ── 10. Command aliases ───────────────────────────────────────────────────────
 @test "show: read alias works" {
   run atoshell read 1
   [ "$status" -eq 0 ]
@@ -586,10 +576,6 @@ EOF
   [[ "$output" == *"Fix login bug"* ]]
 }
 
-# ── 11. Dependency context (blocked_by / blocking) ───────────────────────────
-# Fixture: ticket 3 (Ready, queue.json) depends on ticket 1 (Ready).
-# → show 3: blocked=true,  blocked_by=[{id:1}], blocking=[]
-# → show 1: blocked=false, blocked_by=[],        blocking=[{id:3}]
 @test "show --json: output includes 'blocked' field" {
   run atoshell show 1 --json
   [ "$status" -eq 0 ]
@@ -643,7 +629,6 @@ EOF
   [ "$statuses" = "Ready,Backlog" ]
 }
 @test "show --json: blocked_by is empty when all deps are Done" {
-  # Create a ticket that depends on #5 (Done) — should not be blocked
   run atoshell add "Dep on done" --body "desc" --dependencies "5"
   run atoshell show 6 --json
   [ "$status" -eq 0 ]
@@ -672,7 +657,6 @@ EOF
   [ "$len" -eq 0 ]
 }
 @test "show --json: done tickets do not appear in blocking" {
-  # ticket 5 is Done; nothing depends on it in fixtures
   run atoshell show 5 --json
   [ "$status" -eq 0 ]
   len=$(echo "$output" | jq '.blocking | length')
@@ -732,7 +716,6 @@ EOF
   [[ "$output" != *". . ."* ]]
 }
 
-# ── 12. Structured errors (--json mode) ──────────────────────────────────────
 @test "show --json: ticket not found emits TICKET_NOT_FOUND error code" {
   run_split atoshell show 999 --json
   assert_json_error_split "TICKET_NOT_FOUND"
@@ -771,7 +754,6 @@ EOF
   got=$(jq -r '.got' "$BATS_TEST_TMPDIR/stderr")
   [ "$got" = "abc" ]
 }
-# ── --help flag ──────────────────────────────────────────────────────────────
 @test "show --help: exits 0" {
   run atoshell show --help
   [ "$status" -eq 0 ]

@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 # Terminal, output, prompt, and actor helpers for atoshell.
 
-# ── Quiet mode ────────────────────────────────────────────────────────────────
-
-# Set ATOSHELL_QUIET=1 (via --quiet/-q on any command) to suppress all decorative output.
-# Errors always print regardless.
-# Defaults to quiet when stdout is not a TTY (pipes, scripts, CI).
 # Bats captures stdout in a non-TTY context, so treat test runs as TTY-like.
 _stdout_is_tty() {
   [[ -n "${BATS_TEST_TMPDIR:-}" ]] && return 0
@@ -46,19 +41,6 @@ _status_warn() {
   _outf '  [WARN] %s\n' "$msg"
 }
 
-# ── Error handling ────────────────────────────────────────────────────────────
-
-# Standardized error reporting. Prints error message to stderr and returns 1.
-# Usage: _error "message" ["usage string"]
-_error() {
-  local msg="$1"
-  local usage="${2:-}"
-
-  printf 'Error: %s\n' "$msg" >&2
-  [[ -n "$usage" ]] && printf 'Usage: %s\n' "$usage" >&2
-  return 1
-}
-
 # Strip terminal control sequences for human output only. Stored JSON stays raw.
 _terminal_safe_text() {
   {
@@ -88,10 +70,6 @@ _jq_text() {
   jq -r "$@" | tr -d '\r'
 }
 
-# ── CLI and JSON errors ──────────────────────────────────────────────────────
-
-# Emit a machine-readable error object to stderr.
-# Usage: _json_error CODE [key value ...]
 _json_error() {
   local code="$1"
   local obj
@@ -163,7 +141,6 @@ _cli_reject_empty_csv_fields() {
   _cli_error "$json" "INVALID_ARGUMENT" "$option contains an empty value." "option" "$option"
 }
 
-# ── Interactive helpers ──────────────────────────────────────────────────────
 _stdin_is_tty() {
   [[ -t 0 ]]
 }
@@ -272,8 +249,6 @@ ask_yn() {
   done
 }
 
-# ask_pick <label> <default_index> <opt1> <opt2> ...
-# Prints a numbered list and returns the selected value.
 ask_pick() {
   local label="$1"
   local default="$2"
@@ -297,9 +272,6 @@ ask_pick() {
   done
 }
 
-# ── Actor helpers ────────────────────────────────────────────────────────────
-
-# Normalise a named actor override. Bare positive integers become agent-N.
 _normalize_actor() {
   local actor="${1:-}"
 
@@ -310,10 +282,6 @@ _normalize_actor() {
   fi
 }
 
-# Validate that an explicit actor override is a supported named-agent id.
-# Accepted forms:
-#   - bare positive integer (normalized later to agent-N)
-#   - agent-N
 _validate_actor() {
   local actor="${1:-}"
   local json="${2:-false}"
@@ -337,9 +305,6 @@ _validate_actor() {
   exit 1
 }
 
-# Resolve the effective actor for audit/comment/accountable attribution.
-# Defaults to USERNAME in interactive sessions and [agent] in non-TTY mode.
-# Explicit overrides are only allowed in non-TTY mode.
 _resolve_actor() {
   local as="${1:-}"
   local json="${2:-false}"
@@ -361,9 +326,15 @@ _resolve_actor() {
   _stdin_is_tty && printf '%s' "$USERNAME" || printf '%s' '[agent]'
 }
 
-# ── Help text ────────────────────────────────────────────────────────────────
-
-# Print the header comment block of a script as help text (strips leading '# ').
 _show_help() {
-  awk 'NR==1{next} /^# ── /{exit} /^#/{sub(/^# ?/,""); print; next} /^[^#]/{exit}' "$1"
+  local name="${1##*/}"
+  cat "$ATOSHELL_DIR/funcs/help/${name%.sh}.txt"
+}
+
+_print_menu_rows() {
+  awk '/^Commands:$/ {menu=1; next} menu && /^$/ {exit} menu {
+    label=sprintf("  %d) %s", n++, $1)
+    sub(/^.* — /, "")
+    printf "%-17s— %s\n", label, $0
+  }' "$ATOSHELL_DIR/funcs/help/atoshell.txt"
 }

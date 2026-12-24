@@ -1,0 +1,14 @@
+comment.sh — Add, edit, or remove comments on a ticket
+
+Usage:
+  atoshell comment <id> [text]
+  atoshell comment <id> edit <comm_id> [text]
+  atoshell comment <id> delete <comm_id>
+
+Aliases: kaku, mark, note
+
+Options:
+  --as <agent-N|number>  Attribute a new comment to a numbered agent in non-interactive mode
+Options (Output):
+  --json|-j              Output changed ticket as JSON
+  --help|-h              Show 'comment' usage help and exit

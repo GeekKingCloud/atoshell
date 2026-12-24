@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Path and project resolution helpers for atoshell.
 
-# ── Portable path helpers ────────────────────────────────────────────────────
 _dirname() {
   local path="${1:-}"
 
@@ -28,7 +27,6 @@ _basename() {
   esac
 }
 
-# ── Source path helpers ──────────────────────────────────────────────────────
 _source_path() {
   local source_path="${1:-${BASH_SOURCE[0]-}}"
 
@@ -48,7 +46,6 @@ _source_dir() {
   cd "$(_dirname "$source_path")" && pwd
 }
 
-# ── Project resolution ───────────────────────────────────────────────────────
 ATOSHELL_DIR="${ATOSHELL_DIR:-$(_source_dir "${BASH_SOURCE[0]-}")/..}"
 
 # Fixed taxonomy for ticket tagging and filtering. This is intentionally not a
@@ -72,6 +69,7 @@ _resolve_project() {
     done
   fi
 
+  [[ ${json:-false} == true ]] && _json_error PROJECT_NOT_FOUND
   printf 'Error: no .atoshell/ found in current directory.\n' >&2
   printf 'Run "atoshell init" to initialise a project here.\n' >&2
   exit 1

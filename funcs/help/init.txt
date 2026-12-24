@@ -1,0 +1,6 @@
+init.sh — Initialise .atoshell/ in the current project
+
+Usage:
+  atoshell init [options]
+
+Aliases: kido, boot

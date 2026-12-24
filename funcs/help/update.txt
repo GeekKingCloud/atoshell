@@ -1,0 +1,10 @@
+update.sh — Pull the latest atoshell CLI and sync project files and config
+
+Usage:
+  atoshell update [options]
+
+Aliases: noru, patch
+
+Options:
+  --walk     Search parent directories for a project to update (default: current dir only)
+  --help|-h  Show 'update' usage help and exit

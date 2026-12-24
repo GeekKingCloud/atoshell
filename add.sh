@@ -1,50 +1,20 @@
 #!/usr/bin/env bash
 # add.sh — Create a new ticket
-#
-# Usage:
-#   atoshell add [title] [options]
-#
-# Aliases: tasu, fab, new, open
-#
-# Options:
-#   --multi|--stream                                Keep adding tickets until empty title
-#   --simple                                        Title-only mode (skip all other prompts)
-#   --import <file>                                 Import tickets from a JSON array file ("-" reads stdin)
-#   --description|--desc|--body|-b <text>           Description
-#   --type|--kind|-t <type|0-2>                     Ticket type (default: Task; 0=Bug 1=Feature 2=Task)
-#   --priority|-p <priority|0-3>                    Priority (default: P2; 0=P0 1=P1 2=P2 3=P3)
-#   --size|-s <size|0-4>                            Size (default: M; 0=XS 1=S 2=M 3=L 4=XL)
-#   --status|-S <status>                            Status (default: Ready)
-#   --disciplines|--discipline|--dis|-d <name>      Comma-separated fixed discipline tags
-#   --accountable|--assign|-a <users>               Comma-separated accountable users ("me" = current user, "agent" = [agent])
-#   --dependencies|--dependency|--depends|-D <ids>  Comma-separated dependency IDs
-#   --as <agent-N|number>                           Attribute created_by to a numbered agent in non-interactive mode
-# Options (Output):
-#   --json|-j                                       Output created ticket(s) as JSON (agent-friendly)
-#   --help|-h                                       Show 'add' usage help and exit
-#
-# Valid disciplines (fixed): Frontend, Backend, Database, Cloud, DevOps,
-#   Architecture, Automation, QA, Research, Core
-# Discipline aliases: fe=Frontend, be=Backend
-# Use the narrowest accurate discipline set; do not tag speculatively.
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/algorithms.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/add_import.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup
 
-# ── Parse flags ───────────────────────────────────────────────────────────────
 multi=false simple=false import_json=false import_json_src=""
 title="" description="" type="$TYPE_2" priority="$PRIORITY_2" size="$SIZE_2" status="$STATUS_READY"
 declare -a disciplines=()
 declare -a dependencies=()
 declare -a accountable=()
 as=""
-json=false
-_cli_json_requested "$@" && json=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -84,7 +54,7 @@ while [[ $# -gt 0 ]]; do
       shift
       [[ $# -eq 0 ]] && _cli_missing_value "$json" "--status"
       _sraw=""
-      while [[ $# -gt 0 && "$1" != --* ]]; do
+      while [[ $# -gt 0 && "$1" != -* ]]; do
         _sraw="${_sraw:+$_sraw }$1"; shift
       done
       status="$(_resolve_status "$_sraw" "$json")" || exit 1 ;;
@@ -102,7 +72,6 @@ while [[ $# -gt 0 ]]; do
       [[ $# -lt 2 ]] && _cli_missing_value "$json" "--accountable"
       _cli_require_csv_values "$json" "--accountable" "$2"
       _cli_reject_empty_csv_fields "$json" "--accountable" "$2"
-      # Split into an array from commas; "me" = current user, "agent" = [agent]
       IFS=',' read -ra _a <<< "$2"
       for _u in "${_a[@]}"; do
         _u="${_u// /}"
@@ -115,7 +84,6 @@ while [[ $# -gt 0 ]]; do
       [[ $# -lt 2 ]] && _cli_missing_value "$json" "--dependencies"
       _cli_require_csv_values "$json" "--dependencies" "$2"
       _cli_reject_empty_csv_fields "$json" "--dependencies" "$2"
-      # Split into an array from commas
       IFS=',' read -ra _deps <<< "$2"
       for _dep in "${_deps[@]}"; do
         dependencies+=("${_dep// /}")
@@ -135,7 +103,6 @@ done
 
 actor="$(_resolve_actor "$as" "$json")"
 
-# ── Validate dependencies ─────────────────────────────────────────────────────
 if [[ "${#dependencies[@]}" -gt 0 ]]; then
   for _dep in "${dependencies[@]}"; do
     if ! [[ "$_dep" =~ ^[0-9]+$ ]]; then
@@ -158,7 +125,6 @@ if $json; then
   fi
 fi
 
-# ── Simple prompt (title only) ────────────────────────────────────────────────
 _prompt_simple() {
   _require_tty
   if [[ -z "$title" ]]; then
@@ -168,7 +134,6 @@ _prompt_simple() {
   return 0
 }
 
-# ── Interactive prompt ────────────────────────────────────────────────────────
 _prompt_ticket() {
   _require_tty
   printf '\n'
@@ -187,7 +152,6 @@ _prompt_ticket() {
   size=$(ask_pick "Size" 2 "$SIZE_0" "$SIZE_1" "$SIZE_2" "$SIZE_3" "$SIZE_4")
   status=$(ask_pick "Status" 1 "$STATUS_BACKLOG" "$STATUS_READY" "$STATUS_IN_PROGRESS")
 
-  # Disciplines: show numbered list, accept numbers or names, comma-separated
   local disciplines_list=()
   while IFS= read -r d; do disciplines_list+=("$d"); done < <(_list_disciplines)
   printf 'Disciplines:\n' >&2
@@ -202,7 +166,6 @@ _prompt_ticket() {
     local _candidates=()
     for _pick in "${_picks[@]}"; do
       _pick="${_pick// /}"
-      # Numbers select by list position; anything else is resolved as a name
       if [[ "$_pick" =~ ^[0-9]+$ ]] && (( _pick >= 0 && _pick < ${#disciplines_list[@]} )); then
         _candidate="${disciplines_list[$_pick]}"
       else
@@ -212,13 +175,12 @@ _prompt_ticket() {
     done
     if $_valid; then
       for _resolved in "${_candidates[@]}"; do
-        [[ " ${disciplines[*]} " == *" $_resolved "* ]] || disciplines+=("$_resolved")  # skip duplicates
+        [[ " ${disciplines[*]} " == *" $_resolved "* ]] || disciplines+=("$_resolved")
       done
       break
     fi
   done
 
-  # Dependencies: validate each ID exists before accepting
   while true; do
     local raw_dependencies; raw_dependencies=$(ask "Dependencies (ticket IDs, comma-separated, or blank)" "")
     [[ -z "$raw_dependencies" ]] && break
@@ -242,8 +204,7 @@ _prompt_ticket() {
   return 0
 }
 
-# ── JSON output accumulator ───────────────────────────────────────────────────
-_json_created_tickets='[]'
+created_ticket=''
 declare -a _created_ticket_messages=()
 dependencies_prevalidated=false
 
@@ -276,7 +237,6 @@ _flush_created_ticket_messages() {
   _created_ticket_messages=()
 }
 
-# ── Single-ticket creation ────────────────────────────────────────────────────
 _create_ticket() {
   local transaction_owner=false
   if ! _state_transaction_is_active; then
@@ -299,7 +259,6 @@ _create_ticket() {
   local new_uuid; new_uuid=$(_get_uuid)
   local dest_file; dest_file=$(_status_to_file "$st")
 
-  # Convert bash arrays to deduplicated JSON arrays
   local deps_json accountable_json disc_json
   if [[ "${#disciplines[@]}" -gt 0 ]]; then
     disc_json=$(printf '%s\n' "${disciplines[@]}" | jq -R '.' | jq -s 'unique')
@@ -341,11 +300,9 @@ _create_ticket() {
        created_by: $by, created_at: $ts
      }]'
 
-  if $json; then
-    local ticket_json
-    ticket_json=$(jq --arg id "$new_id" '.tickets[] | select(.id | tostring == $id)' "$(_state_transaction_current_file "$dest_file")")
-    _json_created_tickets=$(printf '%s' "$_json_created_tickets" | jq --argjson t "$ticket_json" '. + [$t]')
-  else
+  if $json && $transaction_owner; then
+    created_ticket=$(jq '.tickets[-1]' "$(_state_transaction_current_file "$dest_file")")
+  elif ! $json; then
     _record_created_ticket_message "$new_id" "$t" "$st" "$p" "$sz"
   fi
 
@@ -355,7 +312,6 @@ _create_ticket() {
   fi
 }
 
-# ── Bulk JSON import ──────────────────────────────────────────────────────────
 # Two-pass: validate all items first (no writes), then create.
 # Pass 1 catches structural and enum errors across the whole batch and reports
 # them together so the caller can fix and retry cleanly.
@@ -380,7 +336,7 @@ _import_import_json() {
     fi
     exit 1
   fi
-  if ! printf '%s' "$raw" | jq -e 'if type == "array" then . else error end' > /dev/null 2>&1; then
+  if ! printf '%s' "$raw" | jq -se 'length == 1 and (.[0] | type == "array" and all(.[]; type == "object"))' > /dev/null 2>&1; then
     if $json; then _json_error "INVALID_FORMAT"
     else printf 'Error: --import input must be a JSON array of ticket objects.\n' >&2
     fi
@@ -393,16 +349,15 @@ _import_import_json() {
     return
   fi
 
-  _state_lock_acquire
+  _state_write_lock
   local next_id import_plan_json existing_ids_json ref_ids_json valid_ids_json
   local batch_ref_to_proposed_json duplicate_ref_ids_json
   next_id=$(jq '.next_id' "$META_FILE")
-  import_plan_json=$(_build_import_plan "$raw" "$next_id")
+  import_plan_json=$(_build_import_plan "$next_id" <<< "$raw")
   existing_ids_json=$(jq -s '[.[].tickets[].id | tostring] | unique' \
     "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE")
   ref_ids_json=$(jq '[.[].ref_id] | unique' <<< "$import_plan_json")
-  valid_ids_json=$(jq -n --argjson existing "$existing_ids_json" --argjson refs "$ref_ids_json" \
-    '($existing + $refs) | unique')
+  valid_ids_json=$(printf '%s\n' "$existing_ids_json" "$ref_ids_json" | jq -s 'add | unique')
   batch_ref_to_proposed_json=$(jq 'map({key: .ref_id, value: .proposed_id}) | from_entries' <<< "$import_plan_json")
   duplicate_ref_ids_json=$(jq '
     sort_by(.ref_id)
@@ -410,10 +365,15 @@ _import_import_json() {
     | map(select(length > 1) | {id: .[0].ref_id, items: map(.item)})
   ' <<< "$import_plan_json")
 
-  # ── Pass 1: validate ───────────────────────────────────────────────────────
   local errors=0 json_errors='[]' i item pfx _t _dep proposed_id resolved_dep
   local cycle_ids_json cycle_ids_fmt _import_id
   local has_duplicate_ref_ids=false dep_ref_ambiguous=false
+  json_errors=$(_import_shape_errors <<< "$raw")
+  errors=$(jq length <<< "$json_errors")
+  if (( errors )); then
+    if ! $json; then jq -r '.[] | "Error: \(.item) \(.type)"' <<< "$json_errors" >&2; fi
+    raw=$(jq 'map(if (.dependencies | type) != "array" then .dependencies = [] else . end)' <<< "$raw")
+  fi
   local -a import_items=()
   mapfile -t import_items < <(jq -c '.[]' <<< "$raw")
   [[ "$(jq 'length' <<< "$duplicate_ref_ids_json")" -gt 0 ]] && has_duplicate_ref_ids=true
@@ -425,7 +385,7 @@ _import_import_json() {
     _import_id=$(printf '%s' "$item" | jq -r 'if has("id") and .id != null then (.id | tostring) else empty end')
 
     _t=$(printf '%s' "$item" | jq -r '.title // empty')
-    if [[ -z "$_t" ]]; then
+    if [[ ! $_t =~ [^[:space:]] ]]; then
       if $json; then
         json_errors=$(printf '%s' "$json_errors" | jq --arg pfx "$pfx" '. + [{"type":"MISSING_TITLE","item":$pfx}]')
       else
@@ -450,7 +410,6 @@ _import_import_json() {
     fi
 
     while IFS= read -r _dep; do
-      [[ -z "$_dep" ]] && continue
       if ! [[ "$_dep" =~ ^[0-9]+$ ]]; then
         if $json; then
           json_errors=$(printf '%s' "$json_errors" | jq --arg pfx "$pfx" --arg dep "$_dep" '. + [{"type":"INVALID_DEP_ID","item":$pfx,"dep":$dep}]')
@@ -503,7 +462,7 @@ _import_import_json() {
       errors=$(( errors + 1 ))
     done < <(_jq_text '.[].id' <<< "$duplicate_ref_ids_json")
   else
-    cycle_ids_json=$(_batch_cycle_ids "$raw" "$import_plan_json")
+    cycle_ids_json=$(printf '%s\n' "$raw" "$import_plan_json" | _batch_cycle_ids)
     if [[ "$(jq 'length' <<< "$cycle_ids_json")" -gt 0 ]]; then
       local cycle_id filtered_cycle_ids_json='[]'
       while IFS= read -r cycle_id; do
@@ -526,17 +485,13 @@ _import_import_json() {
 
   if [[ "$errors" -gt 0 ]]; then
     if $json; then
-      jq -n --arg code "VALIDATION_FAILED" \
-             --argjson count "$errors" \
-             --argjson errs "$json_errors" \
-        '{error: $code, count: $count, errors: $errs}' >&2
+      jq '{error: "VALIDATION_FAILED", count: length, errors: .}' <<< "$json_errors" >&2
     else
       printf '\n%d validation error(s) — no tickets created.\n' "$errors" >&2
     fi
     exit 1
   fi
 
-  # ── Pass 2: create ─────────────────────────────────────────────────────────
   if ! $json; then _outf '\n  Importing %s ticket(s)...\n' "$count"; fi
   _state_transaction_begin
   dependencies_prevalidated=true
@@ -564,7 +519,6 @@ _import_import_json() {
       [[ " ${accountable[*]-} " == *" $_u "* ]] || accountable+=("$_u")
     done < <(printf '%s' "$item" | _jq_text '.accountable[]? // empty')
 
-    # Dependencies already validated in Pass 1 — safe to add directly
     dependencies=()
     while IFS= read -r _dep; do
       [[ -z "$_dep" ]] && continue
@@ -575,16 +529,15 @@ _import_import_json() {
   done
   dependencies_prevalidated=false
   _state_transaction_commit
-  _state_lock_release
   if $json; then
-    printf '%s\n' "$_json_created_tickets"
+    jq -s --argjson start "$next_id" '[.[].tickets[] | select(.id >= $start)] | sort_by(.id)' \
+      "$QUEUE_FILE" "$BACKLOG_FILE" "$DONE_FILE"
   else
     _flush_created_ticket_messages
     _outf '  Done.\n\n'
   fi
 }
 
-# ── Run ───────────────────────────────────────────────────────────────────────
 # _first guards against clearing a title that was passed on the command line
 # (e.g. add --multi "My first ticket") — we only reset state from iteration 2 onward.
 if $multi && $simple; then
@@ -608,12 +561,12 @@ elif $multi; then
     fi
     _prompt_ticket || break
     _create_ticket
-    type="$TYPE_2"; priority="$PRIORITY_2"; size="$SIZE_2"; status="$STATUS_READY"   # reset field defaults
+    type="$TYPE_2"; priority="$PRIORITY_2"; size="$SIZE_2"; status="$STATUS_READY"
   done
   printf '  Done.\n\n'
 
 elif $simple; then
-  _prompt_simple && _create_ticket || printf '\n  No ticket created.\n\n'
+  if _prompt_simple; then _create_ticket; else printf '\n  No ticket created.\n\n'; fi
 
 elif $import_json; then
   _import_import_json "$import_json_src"
@@ -622,11 +575,9 @@ elif [[ -n "$title" && -n "$description" ]]; then
   _create_ticket
 
 else
-  _prompt_ticket && _create_ticket || printf '\n  No ticket created.\n\n'
+  if _prompt_ticket; then _create_ticket; else printf '\n  No ticket created.\n\n'; fi
 fi
 
-# ── JSON output (single-ticket paths) ────────────────────────────────────────
-# --import handles its own output inside _import_import_json
 if $json && ! $import_json; then
-  printf '%s\n' "$_json_created_tickets" | jq '.[0] // empty'
+  printf '%s\n' "$created_ticket"
 fi

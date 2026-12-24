@@ -1,34 +1,16 @@
 #!/usr/bin/env bash
 # move.sh — Move ticket(s) to a new status (by name or column 1-4)
-#
-# Usage:
-#   atoshell move <id[,id,...]> <status|column_number>
-#
-# Aliases: ido, shift
-#
-# Examples:
-#   atoshell move 8 ready
-#   atoshell move 3,7 in progress
-#   atoshell move 8 3
-#
-# Options:
-#   --as <agent-N|number>  Attribute updated_by to a numbered agent in non-interactive mode
-# Options (Output):
-#   --json|-j              Output moved tickets as a JSON array
-#   --help|-h              Show 'move' usage help and exit
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
+json=false
+_cli_json_requested "$@" && json=true
 _setup_readonly
 
-# ── Parse args ────────────────────────────────────────────────────────────────
 ids_raw=""
 as=""
-json=false
 status_parts=()
-_cli_json_requested "$@" && json=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -63,7 +45,6 @@ done
   _cli_error "$json" "MISSING_ARGUMENT" "status is required. Usage: atoshell move <id[,id,...]> <status|column_number>." "argument" "status"
 }
 
-# Remaining args = status (supports multi-word without quotes, e.g. move 3 in progress)
 raw_status="${status_parts[*]}"
 actor="$(_resolve_actor "$as" "$json")"
 
@@ -71,7 +52,6 @@ status_val="$(_resolve_status "$raw_status" "$json")"
 dest_file="$(_status_to_file "$status_val")"
 ts="$(_timestamp)"
 
-# ── Process each ID ───────────────────────────────────────────────────────────
 if [[ "$ids_raw" == *,* && ( "$ids_raw" == ,* || "$ids_raw" == *, || "$ids_raw" == *,,* ) ]]; then
   _cli_error "$json" "INVALID_TICKET_ID" "empty ticket ID in \"$ids_raw\"." "got" "$ids_raw"
 fi
@@ -94,7 +74,7 @@ for ticket_id in "${ids[@]}"; do
   seen_ids+="$ticket_id,"
 done
 
-_state_lock_acquire
+_state_write_lock
 for ticket_id in "${ids[@]}"; do
   ticket_id="${ticket_id// /}"
   jq -s -e --arg id "$ticket_id" '

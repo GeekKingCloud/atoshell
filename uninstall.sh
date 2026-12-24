@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
 # uninstall.sh — atoshell uninstaller
-#
-# Usage:
-#   atoshell uninstall
-#
-# Aliases: nuku, purge
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/funcs/helpers.sh"
@@ -46,18 +40,18 @@ if _is_package_install; then
   exit 0
 fi
 
-# ── Remove bin entries ────────────────────────────────────────────────────────
 for _bin in atoshell ato atoshell.cmd ato.cmd; do
-  if [[ -e "$BIN_DIR/$_bin" ]]; then
-    rm "$BIN_DIR/$_bin"
+  _path="$BIN_DIR/$_bin"
+  if [[ -f $_path && ! -L $_path ]] && grep -q 'atoshell\.sh' "$_path"; then
+    rm "$_path"
     printf '  [REMOVED]  %s/%s\n' "$BIN_DIR" "$_bin"
+  elif [[ -e $_path || -L $_path ]]; then
+    printf '  [KEPT]     %s/%s (not an atoshell launcher)\n' "$BIN_DIR" "$_bin"
   else
     printf '  [SKIPPED]  %s/%s (not found)\n' "$BIN_DIR" "$_bin"
   fi
 done
 
-# ── Remove directory ──────────────────────────────────────────────────────────
-# Optional
 if [[ -d "$INSTALL_DIR" ]]; then
   printf '\n  Remove install directory %s? [y/N] ' "$INSTALL_DIR"
   if _stdin_is_tty; then

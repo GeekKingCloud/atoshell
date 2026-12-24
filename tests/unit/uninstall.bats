@@ -9,7 +9,6 @@
 
 load '../helpers/setup'
 
-# ── Setup ─────────────────────────────────────────────────────────────────────
 setup() {
   export ATOSHELL_REPO="$(cd "$BATS_TEST_DIRNAME/../../" && pwd)"
 
@@ -33,7 +32,6 @@ _copy_package_install() {
   printf '%s' "$pkg"
 }
 
-# ── 1. Wrapper removal ────────────────────────────────────────────────────────
 @test "uninstall --help: exits 0 without removing wrappers" {
   touch "$BIN_DIR/atoshell" "$BIN_DIR/ato" "$BIN_DIR/atoshell.cmd" "$BIN_DIR/ato.cmd"
   run atoshell uninstall --help
@@ -57,27 +55,31 @@ _copy_package_install() {
   run atoshell uninstall
   [ "$status" -eq 0 ]
 }
+_make_launchers() {
+  local path
+  for path in "$@"; do printf 'exec "%s/atoshell.sh" "$@"\n' "$INSTALL_DIR" > "$path"; done
+}
 @test "uninstall: removes atoshell wrapper when present" {
-  touch "$BIN_DIR/atoshell"
+  _make_launchers "$BIN_DIR/atoshell"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [ ! -f "$BIN_DIR/atoshell" ]
 }
 @test "uninstall: removes ato wrapper when present" {
-  touch "$BIN_DIR/ato"
+  _make_launchers "$BIN_DIR/ato"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [ ! -f "$BIN_DIR/ato" ]
 }
 @test "uninstall: removes both wrappers when both present" {
-  touch "$BIN_DIR/atoshell" "$BIN_DIR/ato"
+  _make_launchers "$BIN_DIR/atoshell" "$BIN_DIR/ato"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [ ! -f "$BIN_DIR/atoshell" ]
   [ ! -f "$BIN_DIR/ato" ]
 }
 @test "uninstall: removes Windows cmd wrappers when present" {
-  touch "$BIN_DIR/atoshell.cmd" "$BIN_DIR/ato.cmd"
+  _make_launchers "$BIN_DIR/atoshell.cmd" "$BIN_DIR/ato.cmd"
   touch "$BIN_DIR/atom" "$BIN_DIR/atoshell-preview"
   run atoshell uninstall
   [ "$status" -eq 0 ]
@@ -87,7 +89,6 @@ _copy_package_install() {
   [ -f "$BIN_DIR/atoshell-preview" ]
 }
 
-# ── 2. Nothing found ──────────────────────────────────────────────────────────
 @test "uninstall: 'SKIPPED' shown for atoshell when absent" {
   run atoshell uninstall
   [ "$status" -eq 0 ]
@@ -99,15 +100,14 @@ _copy_package_install() {
   [[ "$output" == *"SKIPPED"*"ato"* ]]
 }
 
-# ── 3. Output content ─────────────────────────────────────────────────────────
 @test "uninstall: output contains 'REMOVED' for atoshell" {
-  touch "$BIN_DIR/atoshell"
+  _make_launchers "$BIN_DIR/atoshell"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [[ "$output" == *"REMOVED"*"atoshell"* ]]
 }
 @test "uninstall: output contains 'REMOVED' for ato" {
-  touch "$BIN_DIR/ato"
+  _make_launchers "$BIN_DIR/ato"
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [[ "$output" == *"REMOVED"*"ato"* ]]
@@ -123,9 +123,7 @@ _copy_package_install() {
   [[ "$output" == *".atoshell/"* ]]
 }
 
-# ── 4. INSTALL_DIR handling ───────────────────────────────────────────────────
 @test "uninstall: no prompt when INSTALL_DIR does not exist" {
-  # INSTALL_DIR was never created — the [[ -d ]] check is false, no prompt printed
   run atoshell uninstall
   [ "$status" -eq 0 ]
   [[ "$output" != *"Remove install directory"* ]]
@@ -163,7 +161,6 @@ _copy_package_install() {
   [ -f "$BIN_DIR/atoshell.cmd" ]
   [ -f "$BIN_DIR/ato.cmd" ]
 }
-# ── 5. Command aliases ────────────────────────────────────────────────────────
 @test "uninstall: nuku alias works" {
   run atoshell nuku
   [ "$status" -eq 0 ]
@@ -171,4 +168,13 @@ _copy_package_install() {
 @test "uninstall: purge alias works" {
   run atoshell purge
   [ "$status" -eq 0 ]
+}
+
+@test "wrapper ownership: keep unrelated executables and links" {
+  printf 'personal tool\n' > "$BIN_DIR/ato"
+  ln -s ato "$BIN_DIR/atoshell"
+  run atoshell uninstall
+  [ "$status" -eq 0 ]
+  [ -e "$BIN_DIR/atoshell" ]  # Git Bash copies instead of linking
+  [ "$(<"$BIN_DIR/ato")" = 'personal tool' ]
 }

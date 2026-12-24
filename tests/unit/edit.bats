@@ -9,7 +9,6 @@
 
 load '../helpers/setup'
 
-# ── 1. Error cases ────────────────────────────────────────────────────────────
 @test "edit: no id prints usage and exits 1" {
   run atoshell edit
   [ "$status" -eq 1 ]
@@ -47,7 +46,6 @@ load '../helpers/setup'
   [[ "$output" == *"Error:"* ]]
 }
 
-# ── 2. --title / -T ───────────────────────────────────────────────────────────
 @test "edit: --title sets ticket title" {
   run atoshell edit 1 --title "New title"
   [ "$status" -eq 0 ]
@@ -120,7 +118,6 @@ EOF
   [[ "$output" != *"not on ticket #1"* ]]
 }
 
-# ── 3. --description / --desc / --body / -b ───────────────────────────────────
 @test "edit: --description sets description" {
   run atoshell edit 1 --description "full flag desc"
   [ "$status" -eq 0 ]
@@ -146,7 +143,6 @@ EOF
   [ "$desc" = "via -b flag" ]
 }
 
-# ── 4. --type / --kind / -t ───────────────────────────────────────────────────
 @test "edit: --type sets ticket type" {
   run atoshell edit 1 --type Bug
   [ "$status" -eq 0 ]
@@ -178,7 +174,6 @@ EOF
   [ "$type" = "Feature" ]
 }
 
-# ── 5. --priority / -p ────────────────────────────────────────────────────────
 @test "edit: --priority sets priority" {
   run atoshell edit 1 --priority P0
   [ "$status" -eq 0 ]
@@ -210,7 +205,6 @@ EOF
   [ "$pri" = "P3" ]
 }
 
-# ── 6. --size / -s ────────────────────────────────────────────────────────────
 @test "edit: --size sets size" {
   run atoshell edit 1 --size XL
   [ "$status" -eq 0 ]
@@ -242,7 +236,6 @@ EOF
   [ "$sz" = "XL" ]
 }
 
-# ── 7. --status / -S ──────────────────────────────────────────────────────────
 @test "edit: --status moves ticket within queue" {
   run atoshell edit 1 --status "In Progress"
   [ "$status" -eq 0 ]
@@ -274,7 +267,6 @@ EOF
   [ "$in_done" -eq 1 ]
 }
 
-# ── 8. --disciplines ──────────────────────────────────────────────────────────
 @test "edit: --dis without subcommand defaults to add" {
   run atoshell edit 1 --dis Backend
   [ "$status" -eq 0 ]
@@ -330,7 +322,6 @@ EOF
   [[ "$output" == *"empty value"* ]]
 }
 
-# ── 9. --accountable ──────────────────────────────────────────────────────────
 @test "edit: --accountable without subcommand defaults to add" {
   run atoshell edit 1 --accountable lyra
   [ "$status" -eq 0 ]
@@ -397,7 +388,6 @@ EOF
   [ "$agent_present" = "false" ]
 }
 
-# ── 10. --dependencies ────────────────────────────────────────────────────────
 @test "edit: --depends without subcommand defaults to add" {
   run atoshell edit 1 --depends 2
   [ "$status" -eq 0 ]
@@ -462,7 +452,6 @@ EOF
   [[ "$output" == *"create a cycle"* ]]
 }
 
-# ── 11. Audit fields ──────────────────────────────────────────────────────────
 @test "edit: stamps updated_by and updated_at" {
   run atoshell edit 1 --priority P0
   [ "$status" -eq 0 ]
@@ -489,7 +478,6 @@ EOF
   [[ "$output" == *"--as must be a positive number or agent-N"* ]]
 }
 
-# ── 12. Command aliases ───────────────────────────────────────────────────────
 @test "edit: henshu alias works" {
   run atoshell henshu 1 --priority P0
   [ "$status" -eq 0 ]
@@ -503,7 +491,6 @@ EOF
   [ "$pri" = "P3" ]
 }
 
-# ── 13. JSON output ──────────────────────────────────────────────────────────
 @test "edit --json: outputs changed ticket as JSON" {
   run atoshell edit 1 --priority P0 --json
   [ "$status" -eq 0 ]
@@ -541,7 +528,6 @@ EOF
   [ ! -e .atoshell/.transaction ]
 }
 
-# ── --help flag ──────────────────────────────────────────────────────────────
 @test "edit --help: exits 0" {
   run atoshell edit --help
   [ "$status" -eq 0 ]

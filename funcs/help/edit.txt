@@ -1,0 +1,27 @@
+edit.sh — Edit ticket properties
+
+Usage:
+  atoshell edit <id> [options]
+
+Aliases: henshu, mod
+
+Options:
+  --title|-T <text|change>                                            Update title; "change" = interactive
+  --description|--desc|--body|-b <text|change>                        Update description; "change" = interactive
+  --type|--kind|-t <name|0-2>                                         Set ticket type (0=Bug 1=Feature 2=Task)
+  --priority|-p <value|0-3>                                           Set priority (P0/P1/P2/P3 or 0–3)
+  --size|-s <value|0-4>                                               Set size (XS/S/M/L/XL or 0–4)
+  --status|-S <status|col#>                                           Move ticket (name, multi-word, or column number 1–4)
+  --disciplines|--discipline|--dis|-d [add|remove|clear] <vals>       Manage fixed discipline tags (default: add)
+  --accountable|--assign|-a [add|remove|clear] <vals>                 Manage accountable (default: add)
+  --dependencies|--dependency|--depends|-D [add|remove|clear] <vals>  Manage dependencies (default: add)
+  --as <agent-N|number>                                               Attribute updated_by to a numbered agent in non-interactive mode
+Options (Output):
+  --json|-j                                                           Output changed ticket as JSON
+  --help|-h                                                           Show 'edit' usage help and exit
+
+To add, edit or remove comments: atoshell comment <id> [options]
+
+Valid disciplines (fixed): Frontend, Backend, Database, Cloud, DevOps, Architecture, Automation, QA, Research, Core
+Discipline aliases: fe=Frontend, be=Backend
+Use the narrowest accurate discipline set.
